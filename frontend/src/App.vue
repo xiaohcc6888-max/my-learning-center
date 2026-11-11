@@ -1,5 +1,37 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+let sceneTransitionTimer;
+const scene = ref(
+  localStorage.getItem("learning-scene") === "cloud" ? "cloud" : "snow",
+);
+watch(
+  scene,
+  (value) => {
+    document.documentElement.classList.add("scene-transition");
+    clearTimeout(sceneTransitionTimer);
+    sceneTransitionTimer = setTimeout(
+      () => document.documentElement.classList.remove("scene-transition"),
+      420,
+    );
+    document.documentElement.dataset.scene = value;
+    localStorage.setItem("learning-scene", value);
+    document.querySelector('meta[name="theme-color"]').content =
+      value === "snow" ? "#0a1118" : "#13110f";
+  },
+  { immediate: true },
+);
+const navPaths = {
+  today: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  courses:
+    "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M7 3v4 M17 3v4 M3 11h18 M7 15h3 M14 15h3",
+  tasks: "m3 6 2 2 4-4 M12 6h9 M3 13l2 2 4-4 M12 13h9 M3 20l2 2 4-4 M12 20h9",
+  focus: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M12 7v5l3 2",
+  notes:
+    "M12 5C9 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-1-10 1Z M12 5v15",
+  statistics: "M4 3v18h17 M9 17v-5 M14 17V7 M19 17v-8",
+  assistant:
+    "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M7 9h10 M7 13h7",
+};
 const user = ref(null),
   cover = ref(!sessionStorage.getItem("entered")),
   ready = ref(false),
@@ -306,6 +338,15 @@ onUnmounted(() => clearInterval(interval));
 </script>
 
 <template>
+  <div v-if="!cover" class="scenic-backdrop" aria-hidden="true"></div>
+  <div v-if="!cover" class="theme-switcher" role="group" aria-label="界面主题">
+    <button :aria-pressed="scene === 'snow'" @click="scene = 'snow'">
+      雪境
+    </button>
+    <button :aria-pressed="scene === 'cloud'" @click="scene = 'cloud'">
+      云端
+    </button>
+  </div>
   <section v-if="cover" class="cover">
     <iframe src="/campus/cover.html" title="杭师大行政楼动态封面"></iframe>
     <div class="cover-entry">
@@ -390,6 +431,18 @@ onUnmounted(() => clearInterval(interval));
             notice = '';
           "
         >
+          <svg
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path :d="navPaths[id]" />
+          </svg>
           {{ label
           }}<span
             v-if="id === 'focus' && activeFocus"
@@ -401,8 +454,12 @@ onUnmounted(() => clearInterval(interval));
       <div class="sidebar-bottom">
         <button @click="cover = true">校园封面</button>
         <div class="account">
-          <span>{{ user.username }}</span
-          ><button :disabled="busy || chatBusy" @click="logout">退出</button>
+          <span>{{ user.username }}</span><button
+            :disabled="busy || chatBusy"
+            @click="logout"
+          >
+            退出
+          </button>
         </div>
       </div>
     </aside>
@@ -418,11 +475,27 @@ onUnmounted(() => clearInterval(interval));
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       <template v-if="page === 'today'">
         <section class="welcome">
-          <h2>{{ user.username }}，今天想完成什么？</h2>
-          <p>从一项小任务开始，把注意力留给真正重要的事。</p>
-          <button class="primary" @click="page = 'focus'">
-            {{ activeFocus ? "继续这次专注" : "开始一段专注" }}
-          </button>
+          <div class="welcome-copy">
+            <h2>{{ user.username }}，今天想完成什么？</h2>
+            <p>从一项小任务开始，把注意力留给真正重要的事。</p>
+            <button class="primary" @click="page = 'focus'">
+              {{ activeFocus ? "继续这次专注" : "开始一段专注" }}
+            </button>
+            <div class="welcome-meta">
+              <span>{{ todayCourses.length }} 门今日课程</span
+              ><span>{{ pending.length }} 项待完成</span>
+            </div>
+          </div>
+          <div class="campus-scene">
+            <span class="scene-word">{{
+              scene === "snow" ? "雪境" : "云端"
+            }}</span><span>{{
+              scene === "snow"
+                ? "把纷扰留在外面。"
+                : "留一点安静，给今天的自己。"
+            }}</span
+            ><span class="scene-caption">我的学习空间</span>
+          </div>
         </section>
         <div class="today-columns">
           <section>
@@ -473,8 +546,7 @@ onUnmounted(() => clearInterval(interval));
                 @change="toggleTask(t)"
               />
               <div>
-                <strong>{{ t.title }}</strong
-                ><small
+                <strong>{{ t.title }}</strong><small
                   >{{ t.subject || "未分类"
                   }}{{ t.due ? " · " + t.due + " 截止" : "" }}</small
                 >
@@ -622,8 +694,7 @@ onUnmounted(() => clearInterval(interval));
             @change="toggleTask(t)"
           />
           <div class="grow">
-            <strong>{{ t.title }}</strong
-            ><small
+            <strong>{{ t.title }}</strong><small
               >{{ t.subject || "未分类"
               }}{{ t.due ? " · " + t.due + " 截止" : "" }}</small
             >
@@ -682,8 +753,10 @@ onUnmounted(() => clearInterval(interval));
               >
                 {{
                   activeFocus.status === "paused" ? "继续专注" : "暂停"
-                }}</button
-              ><button :disabled="busy" @click="focusAction('finish')">
+                }}</button><button
+                :disabled="busy"
+                @click="focusAction('finish')"
+              >
                 结束并保存
               </button>
             </div></template
@@ -698,8 +771,9 @@ onUnmounted(() => clearInterval(interval));
           v-for="f in focus.filter((x) => x.status === 'finished').slice(0, 15)"
           :key="f.id"
         >
-          <span>{{ f.subject || "自主学习" }}</span
-          ><time>{{ new Date(f.started * 1000).toLocaleString("zh-CN") }}</time
+          <span>{{ f.subject || "自主学习" }}</span><time>{{
+            new Date(f.started * 1000).toLocaleString("zh-CN")
+          }}</time
           ><strong>{{ (f.seconds / 60).toFixed(1) }} 分钟</strong>
         </div>
       </template>
@@ -805,8 +879,7 @@ onUnmounted(() => clearInterval(interval));
           还没有已完成的专注记录。
         </p>
         <div class="record-row" v-for="s in stats.subjects" :key="s.name">
-          <span>{{ s.name }}</span
-          ><strong>{{ s.minutes }} 分钟</strong>
+          <span>{{ s.name }}</span><strong>{{ s.minutes }} 分钟</strong>
         </div>
       </template>
       <template v-if="page === 'assistant'">

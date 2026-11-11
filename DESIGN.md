@@ -1,146 +1,86 @@
 ---
 name: 我的学习中心
-description: 暖白纸面、墨绿操作色的校园学习手册
-colors:
-  ink: "#234b40"
-  text: "#243c35"
-  muted: "#647269"
-  background: "#f8f7f2"
-  paper: "#fffefa"
-  line: "#dce1d8"
-  soft: "#eaf0e9"
-  sidebar: "#edf0e7"
-  nav-selected: "#d7e2d1"
-  nav-selected-text: "#143d2e"
-  button-border: "#c7d1c7"
-  button-hover: "#e6ece3"
-  primary-hover: "#17382f"
-  white: "#fff"
-  field-border: "#bdcabc"
-  focus-ring: "#a57831"
-  editor: "#edf1e7"
-  focus-stage: "#ecf0e5"
-  error-text: "#8b3124"
-  error-background: "#fbebe4"
-  notice-text: "#2c513c"
-  notice-background: "#e7efdf"
-  chart-bar: "#6d8d6e"
-typography:
-  headline:
-    fontFamily: '"Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif'
-    fontSize: "34px"
-    fontWeight: 600
-    lineHeight: 1.3
-  section:
-    fontFamily: '"Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif'
-    fontSize: "23px"
-    fontWeight: 600
-    lineHeight: 1.4
-  body:
-    fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif'
-    lineHeight: 1.6
-  label:
-    fontSize: "14px"
-  small:
-    fontSize: "12px"
-  timer:
-    fontSize: "clamp(48px, 7vw, 88px)"
-    fontWeight: 300
-    lineHeight: 1.4
-    letterSpacing: "2px"
-rounded:
-  field: "6px"
-  button: "7px"
-  grid: "8px"
-  editor: "10px"
-  stage: "12px"
-spacing:
-  compact: "12px"
-  item: "20px"
-  section: "24px"
-components:
-  button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.white}"
-    rounded: "{rounded.button}"
-    padding: "9px 17px"
-  button-primary-hover:
-    backgroundColor: "{colors.primary-hover}"
-  field:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.text}"
-    rounded: "{rounded.field}"
-    padding: "11px 12px"
+description: Summer Checkin 参考的雪境／云端双场景校园学习工作台
 ---
 
 ## Overview
 
-**Creative North Star: "校园学习手册"**
+用户已指定以 [Summer Checkin](https://github.com/gdut4140/summer-checkin) 和 [summer-checkin-ui-skill](https://github.com/gdut4140/summer-checkin-ui-skill) 为视觉参考，采用深色照片背景、半透明玻璃面板及“雪境／云端”切换。本规范替换原暖白纸面设计，后续界面沿用当前双场景体系。
 
-暖白纸面、墨绿色操作、衬线标题和细分隔线构成现有界面。内容以列表、记录行和表格式周课表组织，优先呈现今天的课程与待办；不把普通记录包装成装饰性卡片。方向沿用既有约定，本次仅记录实现。
-
-**Key Characteristics:**
-
-- 中文正文与清楚的文字操作，较疏朗的行间距。
-- 扁平纸面、浅绿功能区域、低强度边框。
-- 工作台为 Operate；校园动态封面为 Experience，建筑素材主导画面。
-
-依据：PRODUCT.md、frontend/src/App.vue、frontend/src/style.css。以下描述为源码现状，不代表已完成浏览器、辅助技术或后端行为验收。
+实现依据为 `frontend/src/scenes.css`、`frontend/src/App.vue`、`frontend/src/main.js`；入口仅导入 `scenes.css`，旧 `style.css` 已删除。产品与素材约束见 `PRODUCT.md`、`THIRD_PARTY.md`。以下记录源码现状，不表示完成浏览器或无障碍验收。
 
 ## Colors
 
-主色 ink 用于操作、链接与强调；primary-hover 用于主按钮悬停。暖白 background 是页面底色，paper 用于输入框与课表；text 是正文，muted 是日期、说明和空状态，line 是内容分隔线。
+下表为完整 CSS 自定义属性值；雪境使用 `:root` 默认值，云端由 `:root[data-scene="cloud"]` 覆盖，未覆盖值继承默认。两者均使用 `color-scheme: dark`；云端是暖调深色场景。
 
-sidebar 与 nav-selected 区分导航和当前位置；editor、focus-stage 用于编辑与专注区域。错误和成功提示分别采用 error、notice 配色并附文字；focus-ring 为独立的赭色键盘焦点。chart-bar 用于专注分钟柱图。soft 已声明为 CSS 变量，当前没有引用。
+| Token | 雪境 `snow` | 云端 `cloud` |
+| --- | --- | --- |
+| `--theme-bg` | `#0a1118` | `#13110f` |
+| `--theme-bg2` | `#101a25` | `#1b1815` |
+| `--theme-surface` | `rgba(24, 34, 46, 0.72)` | `rgba(40, 36, 31, 0.72)` |
+| `--theme-surface2` | `rgba(17, 25, 35, 0.88)` | `rgba(29, 26, 22, 0.88)` |
+| `--theme-glass` | `rgba(14, 21, 30, 0.86)` | `rgba(24, 21, 18, 0.86)` |
+| `--theme-primary` | `#d4e2f0` | `#e0d4b8` |
+| `--theme-primary-fg` | `#182430` | `#191512` |
+| `--theme-fg` | `#e8edf3` | `#edeae5` |
+| `--theme-fg2` | `#c0ccd8` | `#cbc5bc` |
+| `--theme-muted` | `rgba(255, 255, 255, 0.06)` | `rgba(255, 255, 255, 0.06)` |
+| `--theme-muted-fg` | `#a7b4c1` | `#b0aba2` |
+| `--theme-border` | `rgba(255, 255, 255, 0.1)` | `rgba(255, 255, 255, 0.1)` |
+| `--theme-border2` | `rgba(255, 255, 255, 0.17)` | `rgba(255, 255, 255, 0.17)` |
+| `--theme-accent` | `rgba(186, 202, 220, 0.12)` | `rgba(224, 212, 184, 0.12)` |
+| `--theme-destructive` | `#ff9a8e` | `#ff9c8f` |
+| `--theme-ring` | `rgba(212, 226, 240, 0.5)` | `rgba(224, 212, 184, 0.5)` |
+| `--shadow` | `rgba(0, 0, 0, 0.4)` | `rgba(0, 0, 0, 0.4)` |
+| `--shine` | `rgba(255, 255, 255, 0.06)` | `rgba(255, 255, 255, 0.06)` |
+
+`primary` 用于主按钮、链接、选中导航、计时和统计柱条；`primary-fg` 是主色表面文字。`fg`、`fg2`、`muted-fg` 分别用于正文、次级正文及辅助说明。`surface` 用于内容面板，`surface2` 用于登录与编辑面板，`glass` 用于侧栏、字段及主题切换器。错误背景为 `color-mix(in srgb, var(--theme-destructive) 10%, var(--theme-bg))`，成功提示使用 `accent` 背景与 `primary` 文字。
 
 ## Typography
 
-标题使用上述本机中文衬线字体栈；正文使用系统中文无衬线字体栈。源码未加载网络字体，实际字形取决于设备。正文根字号未显式指定，继承浏览器默认值；表单控件继承字体。
+全局字体栈为 `"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif`，根字号 `14px`、行高 `1.75`；表单继承字体，不加载网络字体。页面标题 `28px/600/1.4`，二级标题 `20px/600/1.5`，三级标题 `14px/600`，辅助文字 `12px`。分区标题另用 `17px`，欢迎标题 `25px/500/1.6`。
 
-- 页面标题、分区标题对应 headline、section；移动端页面标题缩为（28px）。列表三级标题为（16px），任务标题为（15px、500）。
-- 正文型笔记和对话为（14px），行高分别为（1.9）与（1.95）；对话正文最大行长为（75ch）。辅助说明多为（12–14px）。
-- 专注计时用 timer，课程时间和计时采用等宽数字（tabular-nums）。周课表列标题改用正文族（14px），不是衬线标题。
-- 登录故事标题使用（clamp(34px, 4vw, 60px)），在两个断点分别覆盖为（40px）和（31px）。
+专注计时为 `76px/300/1.5`，移动端 `49px`，计时与课程时间使用 `tabular-nums`。登录故事标题为 `48px/500/1.5`，在 1100px、700px 断点依次为 `38px`、`30px`。衬线仅用于品牌字标及场景大字（`"Noto Serif CJK SC", "SimSun", serif`，`56px/300/1.5`），不是通用标题字体。
 
 ## Layout
 
-桌面工作台由固定左侧栏（235px）与右侧内容构成。内容左边距与侧栏等宽，最大宽度（1600px），内边距为（43px clamp(24px, 4.5vw, 76px) 70px）。标题区带底部分隔线；今日课程和待办为等宽两列，间距（50px）。
+桌面固定左侧栏宽 `232px`、内边距 `32px 20px`；内容左距 `232px`、宽 `calc(100% - 232px)`、最大宽 `1600px`，内边距 `39px 44px 60px`。七个图标文字导航入口保持原顺序；今日课程与待办为两列、间距 `28px`，表单两列、间距 `20px`。登录布局为 `1.1fr 1fr`，容器最大宽 `1300px`，表单最大宽 `430px`。
 
-常见列表行垂直留白约（18–25px），表单网格为两列、间距（20px）。课表是 CSS Grid 的七列 section/article，视觉上呈表格，并非 HTML table；各列至少（130px），区域内部横向滚动。登录页为（1.1fr 1fr）双栏，表单最大宽度（460px）。
-
-| 条件 | 已实现布局变化 |
+| 条件 | 当前实现 |
 | --- | --- |
-| 宽度 ≤1000px | 侧栏缩为 195px；内容内边距 30px 25px；今日两列间距 25px；每日汇总可换行。 |
-| 宽度 ≤700px | 侧栏转为文档流顶部区域；导航横向滚动，无折叠菜单；内容满宽，内边距 27px 20px 50px。今日区域、编辑表单和专注字段改为单列。 |
-| 宽度 ≤700px | 隐藏品牌副标题、页头旁注和登录故事尾注；登录页上下堆叠；专注记录日期独占后续一行；对话发送区纵向排列；课表仍为七列，每列 150px 并横向滚动。 |
+| 宽度 ≥1600px | 内容左右内边距改为 `64px`。 |
+| 宽度 ≤1100px | 侧栏宽 `195px`、内边距 `28px 14px`；内容相应左距与宽度，内边距 `32px 28px`。欢迎区单列并隐藏场景大字，隐藏页头旁注；今日两列间距 `20px`，汇总允许换行。 |
+| 宽度 ≤700px | 侧栏进入顶部文档流，满宽、内边距 `20px 16px 0`。导航为 `repeat(4, minmax(0, 1fr))` 四列网格、间距 `5px`，七入口自然分成两行；按钮图标在文字上方，最小高度 `56px`。内容无左距，内边距 `26px 18px 44px`。 |
+| 宽度 ≤700px | 今日区域、表单与专注字段单列，登录上下堆叠；汇总与发送区纵向排列。页面标题 `25px`，欢迎标题 `21px`。课表保持七列、每列 `145px`，区域内横向滚动。 |
 
-这两个 max-width 规则在 700px 以下叠加。长任务标题、笔记和对话使用自动断行；笔记与对话保留正文换行。
+两个 max-width 断点规则在移动端叠加；桌面课表为 `repeat(7, minmax(130px, 1fr))` 并支持内部横向滚动。
 
 ## Elevation & Depth
 
-主体依靠底色差异和（1px）分隔线建立层级，列表、编辑区和专注区没有投影。唯一现有投影用于封面入口面板（0 8px 35px #182b2322），使入口从动画背景中浮出。
+非封面页面使用固定全屏 `.scenic-backdrop`（`z-index: -1`、不接收指针事件）。照片为本地 `/campus/building.jpg`，来自用户既有封面 HTML 内嵌的同一张校园实景图；不另找网络图片。背景为居中 cover 照片叠加 180° 渐变：`theme-bg` 与透明色按 `88%` 混合起始、在 `40%` 位置按 `76%` 混合，末端为纯 `theme-bg`。
+
+背景渐变实际读取注册为 `<color>` 的 `--backdrop-base`，其目标来自 `--theme-bg`，以 380ms 进行颜色插值；欢迎和专注面板的径向光照使用同样注册的 `--panel-light`。不能只对 `background-color` 声明过渡来替代渐变内部颜色插值。主题切换期间短暂设置 `scene-transition`，按钮与输入框的主题颜色统一为 380ms，常规 hover/按压保持 180ms。
+
+玻璃表面搭配 `1px` 主题边框：侧栏模糊 `22px` 并饱和度 `120%`，登录与封面入口模糊 `22px`，主题切换器 `18px`，今日面板 `12px`。内高光为 `0 1px 0 var(--shine) inset`；欢迎区投影 `0 12px 28px -20px var(--shadow)`，登录面板 `0 20px 50px -25px var(--shadow)`，封面入口 `0 12px 35px -12px var(--shadow)`。欢迎与专注面板另叠加 `theme-accent` 径向渐变。
 
 ## Shapes
 
-使用轻圆角矩形：输入框与反馈条为 field 圆角，按钮为 button，课表、用户消息等为 grid，编辑区为 editor，专注区和封面入口为 stage。品牌“学”字标记与柱条顶部使用小圆角（3px），未结束专注标记为圆点。保留列表行与分隔线的连续阅读结构。
+按钮、字段、提示条使用 `8px` 圆角；欢迎、今日面板、编辑器与课表为 `10px`；登录、专注和封面入口为 `12px`。主题切换器外壳 `24px`、内部按钮 `20px`；欢迎与封面主按钮 `24px`。列表继续用细分隔线，任务完成同时显示选中复选框和标题删除线。
 
 ## Components
 
-- **按钮与状态：** 普通按钮透明底、细边框；主按钮为墨绿底白字；文字按钮无边框，悬停加下划线。背景过渡为（0.15s）；禁用按钮透明度为（0.5），鼠标样式为 not-allowed。行操作最小高度为（32px），不宣称所有操作都有 44px 触控区。
-- **字段与键盘焦点：** 输入框、下拉框、文本域满宽，最小高度（44px）；文本域允许纵向调整。普通表单用包裹式可见 label；笔记搜索与 AI 提问用 sr-only 标签；任务复选框有包含任务名的 aria-label。复选框为（19px），采用墨绿强调色。按钮、链接及字段的 focus-visible 为（3px）赭色实线，外偏移（3px）。保留原生 required、长度约束及账号自动填充属性。
-- **导航：** 七个文字入口切换工作台内容，选中项浅绿底、深绿粗体并设置 aria-current="page"；nav 有“学习功能”标签。专注存在未结束记录时显示赭色圆点并提供文字标签，暂停也属于未结束。移动端保持同一入口顺序。
-- **日期与今日内容：** 页头日期按 Asia/Shanghai 格式化；每秒更新时钟，今日课程按北京时间星期筛选并按开始时间排序。北京时间日期键变化且已登录时，经统一操作函数请求重载数据；若当时 busy，函数会直接返回，没有专门跨日重试。待办区展示全部未完成任务中的前五项，并非只筛选今日截止任务。专注历史时间使用浏览器本地时区格式化，与页头的固定北京时间不同。
-- **专注：** 无未结束记录时，显示“这次学习什么？”学科输入和可选关联任务；前者提供课程名 datalist，后者仅列未完成任务。字段区最大宽度（480px）、两列间距（18px）；开始后隐藏字段，显示学科与暂停/继续、结束并保存操作。计时格式为 HH:MM:SS；前端显示限制每段连续计时增量最多四小时。页面提示刷新后可继续；最近记录仅显示已结束条目，最多十五项。
-- **反馈与空状态：** 加载与成功反馈使用 role="status"，错误使用 role="alert"；对话容器 aria-live="polite"。请求期间相关按钮禁用或更新文案，AI 输入在发送时禁用；并非所有编辑入口都被全局禁用。删除记录、清空对话使用浏览器原生 confirm。空状态以具体文字解释下一步，不填充演示记录。任务完成同时体现为复选框选中与标题删除线。
-- **统计与 AI：** 七日柱图显示日期、分钟数和单位，并以 role="img"、聚合 aria-label 提供文字数值。AI 未配置时显示配置说明并禁用发送；附带未完成任务默认不勾选，标签说明会发送给模型服务。回答转任务先打开可编辑草稿，确认保存才加入列表。
-- **校园封面：** 固定全屏 iframe 加底部居中入口面板；iframe 指向 /campus/cover.html，标题为“杭师大行政楼动态封面”。入口无需等待动画，退出封面时 v-if 移除 iframe。sessionStorage 记录已进入状态；登录页和侧栏均可重新打开封面。面板距底（32px），移动端（18px），最大宽度为视口减（28px）。
-- **减少动态：** prefers-reduced-motion: reduce 时，当前样式表禁用过渡并恢复自动滚动行为；这不证明 iframe 内的动画也会停止。未实现自动焦点转移或计时器逐秒播报，不把这些写成既有能力。
+- **主题切换：** 非封面时显示“雪境／云端”分段按钮，容器 `role="group"`、`aria-label="界面主题"`；每个按钮用布尔 `aria-pressed` 表示选择，选中态为 `primary` 底、`primary-fg` 字。默认读取 `localStorage["learning-scene"]`，仅 `cloud` 恢复云端，其余值回退 `snow`。立即执行的 watcher 更新根元素 `data-scene`、存储偏好和 `meta[name="theme-color"]`（雪境 `#0a1118`、云端 `#13110f`），不触发 AI 调用。
+- **切换器位置：** 桌面 `position: fixed`，右上各 `24px`，`z-index: 30`，内边距 `4px`、间距 `3px`；按钮最小高 `29px`、内边距 `3px 14px`、字号 `12px`。≤700px 明确改为 `position: absolute`，上 `18px`、右 `15px`，内边距 `3px`；按钮最小高 `27px`、内边距 `2px 10px`、字号 `11px`，不随滚动保持固定。
+- **按钮交互：** 普通按钮最小高 `36px`、内边距 `7px 15px`，`muted` 底、`fg2` 字、`border2` 边框；hover 改为 `accent` 底、`fg` 字、`ring` 边框。主按钮为 `primary` 底、`primary-fg` 字、字重 `600`，hover 背景为 `color-mix(in srgb, var(--theme-primary) 88%, var(--theme-bg))`。通用按压为 `translateY(1px)`；欢迎与封面主按钮按压覆盖为 `scale(0.95)`，桌面最小高 `42px`、内边距 `9px 23px`。按钮背景、文字、边框、变换及投影过渡均为 `0.18s`。禁用态透明度 `0.5`、`pointer-events: none`。文字按钮无底无边框，hover 加下划线。
+- **字段与导航：** 字段最小高 `40px`、内边距 `9px 12px`，`glass` 底、`fg` 字、`border2` 边框；复选框为 `18px`，使用 `primary` 强调色。按钮、链接及字段的 `focus-visible` 为 `3px solid var(--theme-ring)`，外偏移 `3px`。桌面导航最小高 `45px`，选中态为 `accent` 底、`primary` 字、`border2` 边框，配合 `aria-current="page"`。
+- **反馈与业务边界：** 错误用 `role="alert"`，加载及成功用 `role="status"`，对话容器 `aria-live="polite"`。空状态提供下一步文字；AI 未配置时如实提示并禁用发送，附带待办需用户勾选，回答转任务先形成可编辑草稿。
+- **动态与减少动态：** 主要表面颜色过渡为 `0.38s cubic-bezier(0.4, 0, 0.2, 1)`；编辑器 `panel-in 0.2s ease-out`，从 `translateX(10px)` 到 `0`。`prefers-reduced-motion: reduce` 时滚动行为为 `auto`，所有元素及伪元素过渡、动画时长覆盖为 `0.01ms !important`，动画次数为 `1 !important`；按压 transform 规则仍存在。外层 CSS 不控制 iframe 内动画。
+- **校园封面：** 保留 `/campus/cover.html` 全屏 iframe 与底部玻璃入口，入口距底 `30px`（移动端 `18px`）；进入后卸载 iframe，以 `sessionStorage` 记录已进入状态，允许重新打开。主题切换器与照片背景仅在退出封面后显示。
 
 ## Do's and Don'ts
 
-- **Do** 沿用暖白、墨绿、衬线标题与中文系统正文，新增普通记录复用分隔线列表。
-- **Do** 保留原生字段、文字标签、清晰焦点、可读反馈和表内横向滚动。
-- **Do** 区分北京时间的今日逻辑与浏览器本地历史时间，说明统计与未结束专注的关系。
-- **Don't** 用装饰性卡片替换现有列表，或为这个已固定方向引入另一套视觉语言。
-- **Don't** 把空状态、AI 未配置或尚未保存的草稿写成真实成果；不宣称已通过完整无障碍验收。
-- **Don't** 阻挡封面入口等待动画结束，或离开封面后继续保留 iframe。
+- **Do** 使用语义主题变量，让雪境与云端覆盖同一组件；沿用中文系统字体、玻璃层次、图标文字导航及明确交互状态。
+- **Do** 保留用户校园照片、动态封面及原始许可；设计参考与素材说明以 `THIRD_PARTY.md` 为准，不宣称参考规范为原创。
+- **Don't** 恢复旧暖白底、墨绿操作色或通用衬线标题，也不要将云端写成浅色主题。
+- **Don't** 把移动端主题切换器写成固定定位、把导航写成横向滚动，或宣称所有控件均有 44px 触控区。
+- **Don't** 联网换图、补造学习数据、推断未来 AI 型号，或把源码记录表述为已完成运行验收。
