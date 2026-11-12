@@ -1,0 +1,14 @@
+<view class="page">
+  <text class="eyebrow">LEARNING PLANS</text><text class="title">学习计划</text>
+  <text class="subtitle">把豆包整理好的计划内容放回网页端；小程序先负责查看进度和任务。</text>
+  <button class="primary-button" bindtap="createPlan">新建空白计划</button>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{plans.length === 0}}" class="card empty">还没有计划，先创建一个吧。</view>
+  <view wx:for="{{plans}}" wx:key="id" class="card plan-card">
+    <view class="row"><text class="section-title">{{item.name}}</text><text class="muted">{{item.progress}}%</text></view>
+    <text class="plan-description">{{item.goal || item.description || '暂未填写目标'}}</text>
+    <view class="progress"><view style="width: {{item.progress}}%"></view></view>
+    <text class="muted small">已完成 {{item.completedTasks}} / {{item.totalTasks}} 项任务</text>
+    <button class="secondary-button" data-id="{{item.id}}" bindtap="openPlan">打开计划</button>
+  </view>
+</view>

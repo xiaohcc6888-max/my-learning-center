@@ -1,0 +1,6 @@
+.mini-button { margin: 0; padding: 0 22rpx; border-radius: 14rpx; background: #4c725e; color: #fffaf0; font-size: 24rpx; line-height: 68rpx; }
+.day-card { padding: 24rpx; }
+.course-item { margin-top: 18rpx; padding: 20rpx; border-radius: 16rpx; background: rgba(220, 232, 218, .72); }
+.course-name { max-width: 65%; color: #324d3e; font-size: 29rpx; font-weight: 700; }
+.period { color: #66836d; font-size: 23rpx; }
+.course-detail { display: block; margin-top: 8rpx; color: #6e786b; font-size: 23rpx; }

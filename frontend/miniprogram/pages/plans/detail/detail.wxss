@@ -1,0 +1,1 @@
+.task { display: flex; align-items: center; gap: 14rpx; margin-top: 22rpx; color: #4b463d; font-size: 27rpx; }.task-title.done { color: #9b927f; text-decoration: line-through; }

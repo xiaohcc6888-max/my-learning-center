@@ -1,0 +1,35 @@
+{
+  "pages": [
+    "pages/auth/login",
+    "pages/dashboard/dashboard",
+    "pages/schedule/schedule",
+    "pages/plans/plans",
+    "pages/docs/docs",
+    "pages/statistics/statistics",
+    "pages/ai/ai",
+    "pages/plans/detail/detail",
+    "pages/docs/detail/detail"
+  ],
+  "window": {
+    "navigationBarTitleText": "我的学习空间",
+    "navigationBarBackgroundColor": "#f2ead8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f2ead8",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#807665",
+    "selectedColor": "#4c725e",
+    "backgroundColor": "#f8f1e4",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/dashboard/dashboard", "text": "首页" },
+      { "pagePath": "pages/schedule/schedule", "text": "课表" },
+      { "pagePath": "pages/plans/plans", "text": "计划" },
+      { "pagePath": "pages/docs/docs", "text": "文档" },
+      { "pagePath": "pages/statistics/statistics", "text": "统计" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

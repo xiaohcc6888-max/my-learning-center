@@ -1,0 +1,258 @@
+[
+  {
+    "path": "/api/ai",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/ai/route.ts"
+  },
+  {
+    "path": "/api/conversations",
+    "methods": [
+      "GET",
+      "POST",
+      "DELETE"
+    ],
+    "source": "src/app/api/conversations/route.ts"
+  },
+  {
+    "path": "/api/documents",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/documents/route.ts"
+  },
+  {
+    "path": "/api/notifications",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/notifications/route.ts"
+  },
+  {
+    "path": "/api/plans",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/plans/route.ts"
+  },
+  {
+    "path": "/api/schedule",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/schedule/route.ts"
+  },
+  {
+    "path": "/api/stats",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/stats/route.ts"
+  },
+  {
+    "path": "/api/todos",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/todos/route.ts"
+  },
+  {
+    "path": "/api/usage",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/usage/route.ts"
+  },
+  {
+    "path": "/api/user/avatar",
+    "methods": [
+      "PATCH"
+    ],
+    "source": "src/app/api/user/avatar/route.ts"
+  },
+  {
+    "path": "/api/user/avatar/upload",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/user/avatar/upload/route.ts"
+  },
+  {
+    "path": "/api/user/avatar/file/[userId]/[name]",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/user/avatar/file/[userId]/[name]/route.ts"
+  },
+  {
+    "path": "/api/todos/[id]",
+    "methods": [
+      "PATCH",
+      "DELETE"
+    ],
+    "source": "src/app/api/todos/[id]/route.ts"
+  },
+  {
+    "path": "/api/schedule/import",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/schedule/import/route.ts"
+  },
+  {
+    "path": "/api/schedule/[id]",
+    "methods": [
+      "DELETE"
+    ],
+    "source": "src/app/api/schedule/[id]/route.ts"
+  },
+  {
+    "path": "/api/plans/[id]",
+    "methods": [
+      "GET",
+      "PATCH"
+    ],
+    "source": "src/app/api/plans/[id]/route.ts"
+  },
+  {
+    "path": "/api/plans/[id]/split",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/plans/[id]/split/route.ts"
+  },
+  {
+    "path": "/api/plans/[id]/tasks",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH"
+    ],
+    "source": "src/app/api/plans/[id]/tasks/route.ts"
+  },
+  {
+    "path": "/api/oss/presign",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/oss/presign/route.ts"
+  },
+  {
+    "path": "/api/notifications/[id]",
+    "methods": [
+      "PATCH",
+      "DELETE"
+    ],
+    "source": "src/app/api/notifications/[id]/route.ts"
+  },
+  {
+    "path": "/api/knowledge/documents",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/knowledge/documents/route.ts"
+  },
+  {
+    "path": "/api/knowledge/documents/[sourceName]",
+    "methods": [
+      "GET",
+      "DELETE"
+    ],
+    "source": "src/app/api/knowledge/documents/[sourceName]/route.ts"
+  },
+  {
+    "path": "/api/focus/sessions",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/focus/sessions/route.ts"
+  },
+  {
+    "path": "/api/documents/[id]",
+    "methods": [
+      "GET",
+      "PATCH",
+      "DELETE"
+    ],
+    "source": "src/app/api/documents/[id]/route.ts"
+  },
+  {
+    "path": "/api/conversations/[id]",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/conversations/[id]/route.ts"
+  },
+  {
+    "path": "/api/conversations/[id]/title",
+    "methods": [
+      "PATCH"
+    ],
+    "source": "src/app/api/conversations/[id]/title/route.ts"
+  },
+  {
+    "path": "/api/auth/[...all]",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/auth/[...all]/route.ts"
+  },
+  {
+    "path": "/api/agent/decisions",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/agent/decisions/route.ts"
+  },
+  {
+    "path": "/api/agent/runs",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "source": "src/app/api/agent/runs/route.ts"
+  },
+  {
+    "path": "/api/agent/runs/[id]",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/agent/runs/[id]/route.ts"
+  },
+  {
+    "path": "/api/agent/runs/[id]/approval",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/agent/runs/[id]/approval/route.ts"
+  },
+  {
+    "path": "/api/agent/runs/[id]/cancel",
+    "methods": [
+      "POST"
+    ],
+    "source": "src/app/api/agent/runs/[id]/cancel/route.ts"
+  },
+  {
+    "path": "/api/agent/decisions/[id]",
+    "methods": [
+      "PATCH"
+    ],
+    "source": "src/app/api/agent/decisions/[id]/route.ts"
+  },
+  {
+    "path": "/api/agent/cron/daily",
+    "methods": [
+      "GET"
+    ],
+    "source": "src/app/api/agent/cron/daily/route.ts"
+  }
+]

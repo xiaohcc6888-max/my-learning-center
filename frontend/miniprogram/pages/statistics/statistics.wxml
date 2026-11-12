@@ -1,0 +1,11 @@
+<view class="page">
+  <text class="eyebrow">STUDY OVERVIEW</text><text class="title">学习统计</text>
+  <text class="subtitle">用简单的数字回看自己的学习节奏。</text>
+  <view class="card"><view class="grid">
+    <view class="metric"><text class="metric-label">课程总数</text><text class="metric-value">{{stats.courses}}</text></view>
+    <view class="metric"><text class="metric-label">计划总数</text><text class="metric-value">{{stats.plans}}</text></view>
+    <view class="metric"><text class="metric-label">任务完成</text><text class="metric-value">{{stats.doneTasks}}</text></view>
+    <view class="metric"><text class="metric-label">学习文档</text><text class="metric-value">{{stats.documents}}</text></view>
+  </view></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+</view>

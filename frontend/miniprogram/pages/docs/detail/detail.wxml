@@ -1,0 +1,1 @@
+<view class="page"><text class="eyebrow">READING</text><text class="title">{{document.title}}</text><view class="card"><text class="content">{{document.content}}</text></view><text wx:if="{{error}}" class="error">{{error}}</text></view>

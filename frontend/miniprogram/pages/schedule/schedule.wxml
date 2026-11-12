@@ -1,0 +1,15 @@
+<view class="page">
+  <view class="row"><view><text class="eyebrow">WEEKLY SCHEDULE</text><text class="title">我的课程表</text></view><button class="mini-button" bindtap="chooseImages">导入图片</button></view>
+  <text class="subtitle">支持一次选择多张 JPG、JPEG、PNG 或 PDF 图片；识别后会自动整理到课表。</text>
+  <view wx:if="{{loading}}" class="card"><text class="muted">正在识别第 {{uploadIndex}} / {{uploadTotal}} 张图片，请稍候…</text></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:for="{{weekdays}}" wx:key="day" class="card day-card">
+    <view class="row"><text class="section-title">星期{{item}}</text><text class="muted small">{{groups[index].length}} 门课</text></view>
+    <view wx:if="{{groups[index].length === 0}}" class="empty">暂无课程</view>
+    <view wx:for="{{groups[index]}}" wx:key="id" class="course-item">
+      <view class="row"><text class="course-name">{{item.courseName}}</text><text class="period">{{item.period}}</text></view>
+      <text class="course-detail">{{item.startTime}}–{{item.endTime}} · {{item.classroom || '地点未填写'}}</text>
+      <text wx:if="{{item.teacher}}" class="course-detail">{{item.teacher}}</text>
+    </view>
+  </view>
+</view>

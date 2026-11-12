@@ -1,0 +1,10 @@
+<view class="page">
+  <text class="eyebrow">READING SPACE</text><text class="title">阅读与文档</text>
+  <text class="subtitle">这里用于保存和查看学习资料。没有 AI 时，仍然可以做资料归档、重点记录和复习回看。</text>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{documents.length === 0}}" class="card empty">还没有文档，可以先在网页端导入 Markdown 或新建文档。</view>
+  <view wx:for="{{documents}}" wx:key="id" class="card doc-card" data-id="{{item.id}}" bindtap="openDoc">
+    <text class="section-title">{{item.title}}</text>
+    <text class="muted small">最近更新：{{item.updatedAt}}</text>
+  </view>
+</view>

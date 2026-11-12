@@ -1,0 +1,23 @@
+<view class="page">
+  <text class="eyebrow">PERSONAL LEARNING SPACE</text>
+  <text class="title">今天也按自己的节奏学习</text>
+  <text class="subtitle">课程表、计划和阅读材料集中在这里，不需要登录，也没有在线 AI 依赖。</text>
+
+  <view class="card">
+    <view class="row"><text class="section-title">今日概览</text><text class="muted small">{{date}}</text></view>
+    <view class="grid" style="margin-top: 22rpx">
+      <view class="metric"><text class="metric-label">今日课程</text><text class="metric-value">{{todayCourses}}</text></view>
+      <view class="metric"><text class="metric-label">进行中计划</text><text class="metric-value">{{activePlans}}</text></view>
+      <view class="metric"><text class="metric-label">待完成任务</text><text class="metric-value">{{pendingTasks}}</text></view>
+      <view class="metric"><text class="metric-label">文档数量</text><text class="metric-value">{{docCount}}</text></view>
+    </view>
+  </view>
+
+  <view class="card">
+    <text class="section-title">快速进入</text>
+    <button class="primary-button" bindtap="openSchedule">查看我的课表</button>
+    <button class="secondary-button" bindtap="openPlans">继续学习计划</button>
+    <button class="secondary-button" bindtap="openAi">使用 AI 学习助手</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+</view>
