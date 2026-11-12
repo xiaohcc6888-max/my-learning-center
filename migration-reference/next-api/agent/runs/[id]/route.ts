@@ -15,4 +15,3 @@ export async function GET(
 
   return NextResponse.json({ run: serializeAgentRun(run) });
 }
-

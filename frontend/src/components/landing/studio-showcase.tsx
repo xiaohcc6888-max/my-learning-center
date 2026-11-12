@@ -32,7 +32,7 @@ export function StudioShowcase() {
       </div>
       <div className="mx-auto max-w-7xl">
         <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-center">
-          
+
           <motion.div
             initial={{ opacity: 0, x: -24 }}
             whileInView={{ opacity: 1, x: 0 }}
