@@ -1,8 +1,11 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { CampusWelcome } from "@/components/campus/campus-welcome";
+
+export const metadata: Metadata = {
+  title: "我的学习空间 · 杭师大校园封面",
+  description: "以杭州师范大学行政楼为起点，进入自己的课程、计划、资料与专注空间。",
+};
 
 export default function CampusCover() {
-  return <main className="fixed inset-0 bg-background">
-    <iframe title="杭师大行政楼动态封面" src="/campus/cover.html" className="h-full w-full border-0" />
-    <Link href="/dashboard" className="absolute bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-primary px-8 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">进入我的学习空间 →</Link>
-  </main>;
+  return <CampusWelcome />;
 }

@@ -1109,6 +1109,13 @@ const dockBody=document.getElementById('dockBody');
 dockBody.append(document.querySelector('.toolbar'),document.querySelector('.top nav'),document.getElementById('settingsPanel'),document.getElementById('drawer'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('controlDock').open=false});
 
+const campusEmbedded=new URLSearchParams(location.search).get('embedded')==='1';
+if(campusEmbedded){
+ document.body.classList.add('campus-embedded');
+ const style=document.createElement('style');
+ style.textContent='body.campus-embedded{background:#e4edf0}body.campus-embedded .top,body.campus-embedded .bottom,body.campus-embedded #bjClock,body.campus-embedded #controlDock,body.campus-embedded #introStatus,body.campus-embedded #restoreUI{display:none!important}body.campus-embedded #loading{background:#e4edf0}';
+ document.head.appendChild(style);
+}
 try{
 const scene=new THREE.Scene();let mode='day';const stage=document.getElementById('stage');
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.appendChild(renderer.domElement);
@@ -1157,10 +1164,11 @@ function updateRibbonSize(){
  });ob.instanceMatrix.needsUpdate=true;}
 }
 const presets={hero:{p:[-17.62,43,126.98],t:[-40,27,4],title:'行政主楼',desc:'以行政主楼为中心，副楼作为远景陪衬'},overview:{p:[70,42,180],t:[2,23,0],title:'双楼 · 连庭',desc:'错层楼板与玻璃立面的层叠关系'},front:{p:[1,24,200],t:[1,24,0],title:'面向广场',desc:'连续的横向窗带，围合开阔前庭'},left:{p:[-104,43,109],t:[-39,25,4],title:'左侧主楼',desc:'悬挑、退台与深浅交替的玻璃立面'},right:{p:[106,40,94],t:[38,24,-7],title:'右侧主楼',desc:'错层体量与侧翼的延伸'},link:{p:[3,27,86],t:[0,9,-6],title:'相连的庭院',desc:'四层体量后退，形成双楼之间的前庭'},back:{p:[6,40,-205],t:[2,20,-8],title:'背面 · 城市道路',desc:'窗带绕楼一周，宽大裙房托起两栋书堆'},backLeft:{p:[-150,46,-150],t:[-20,20,-6],title:'背面斜角',desc:'裙房、背面入口与沿街绿化'}};
+if(campusEmbedded)presets.hero={...presets.overview,p:[105,62,218],t:[0,22,0]};
 let transition=null,currentView='hero';const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function preset(key,instant=false){if(typeof introState!=='undefined'&&introState.active)finishIntro();currentView=key;const v=presets[key];let p=new THREE.Vector3(...v.p),t=new THREE.Vector3(...v.t);if(innerWidth<760)p=t.clone().add(p.clone().sub(t).multiplyScalar(key==='hero'?1.65:2.85));controls.autoRotate=false;setPressed(document.getElementById('rotate'),false);document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)});document.getElementById('viewTitle').textContent=v.title;document.getElementById('viewDesc').textContent=v.desc;if(instant||reduced){camera.position.copy(p);controls.target.copy(t);transition=null;controls.update()}else transition={start:performance.now(),a:camera.position.clone(),b:controls.target.clone(),p,t}}
+function preset(key,instant=false){if(typeof introState!=='undefined'&&introState.active)finishIntro();currentView=key;const v=presets[key];let p=new THREE.Vector3(...v.p),t=new THREE.Vector3(...v.t);if(!campusEmbedded&&innerWidth<760)p=t.clone().add(p.clone().sub(t).multiplyScalar(key==='hero'?1.65:2.85));controls.autoRotate=false;setPressed(document.getElementById('rotate'),false);document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===key;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)});document.getElementById('viewTitle').textContent=v.title;document.getElementById('viewDesc').textContent=v.desc;if(instant||reduced){camera.position.copy(p);controls.target.copy(t);transition=null;controls.update()}else transition={start:performance.now(),a:camera.position.clone(),b:controls.target.clone(),p,t}}
 function setPressed(b,on){b.setAttribute('aria-pressed',on);b.classList.toggle('active',on)}
-const defaults={dayTime:18.6,lampStart:17.6,lampPower:1.45,cloudAmount:.4,cloudSpeed:.3,framing:1.1,introLength:8,exposure:1.02};
+const defaults={dayTime:campusEmbedded?14:18.6,lampStart:17.6,lampPower:1.45,cloudAmount:.4,cloudSpeed:.3,framing:1.1,introLength:campusEmbedded?3.5:8,exposure:1.02};
 const settings={...defaults};let paused=false,coverTime=0,rememberOrbit=false;
 const introState={active:false,elapsed:0};
 const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -1207,8 +1215,9 @@ function applyLighting(){
  const dawn=smooth(5.2,6.5,time)*(1-smooth(7.5,9.0,time));
  const warm=Math.max(dawn,Math.sin(smooth(15.5,19,time)*Math.PI));
  mode=night>.65?'night':'day';document.body.classList.toggle('night',night>.65);
- const daySky=new THREE.Color(0xc6dce4),sunsetSky=new THREE.Color(0xc2aba0),nightSky=new THREE.Color(0x0c1a28);
+ const daySky=new THREE.Color(campusEmbedded?0xe4edf0:0xc6dce4),sunsetSky=new THREE.Color(campusEmbedded?0xddcfc8:0xc2aba0),nightSky=new THREE.Color(0x0c1a28);
  scene.background=daySky.lerp(sunsetSky,warm*.75).lerp(nightSky,night);
+ if(campusEmbedded)scene.background.set(time===8.5?0xe9ece7:time===18.5?0xddcfc8:0xe4edf0);
  // Closer fog (earth-migration style depth cue) without hiding the towers.
  const fogNear=280+420*(1-night), fogFar=780+900*(1-night);
  scene.fog=new THREE.Fog(scene.background,fogNear,fogFar);
@@ -1258,6 +1267,14 @@ function startIntro(){
 function animateOpening(dt){if(!introState.active)return;introState.elapsed+=dt;const t=clamp01(introState.elapsed/settings.introLength);
  // Slow cinematic arc: plaza overview (+Z) → terrace depth → settle on main admin (−X). Inspired by chapter pacing, not their assets.
  const ease=t*t*t*(t*(t*6-15)+10);
+ if(campusEmbedded){
+  const destination=new THREE.Vector3(...presets.hero.p),target=new THREE.Vector3(...presets.hero.t);
+  camera.position.copy(target).add(destination.sub(target).multiplyScalar(1.13-.13*ease));
+  controls.target.copy(target);
+  document.getElementById('introVeil').style.opacity=.6*(1-smooth(0,.2,t));
+  if(t>=1)finishIntro();
+  return;
+ }
  const angle=.62-.40*ease;                 // start more frontal on plaza, end toward left/main
  const dist=245-105*ease;                  // push in
  const mobile=innerWidth<760?2.15-.55*ease:1;
@@ -1271,7 +1288,7 @@ function animateOpening(dt){if(!introState.active)return;introState.elapsed+=dt;
 }
 document.getElementById('replay').onclick=startIntro;document.getElementById('skip').onclick=finishIntro;
 document.getElementById('pause').onclick=function(){paused=!paused;this.textContent=paused?'继续动画':'暂停动画';setPressed(this,paused);if(paused){rememberOrbit=controls.autoRotate;controls.autoRotate=false;}else controls.autoRotate=rememberOrbit;};
-syncFromBeijing();
+if(campusEmbedded){userOverrodeTime=true;syncSettings();}else syncFromBeijing();
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>preset(b.dataset.view));document.getElementById('reset').onclick=()=>preset('hero');document.getElementById('rotate').onclick=function(){transition=null;if(introState.active)finishIntro();if(paused){paused=false;document.getElementById("pause").textContent="暂停动画";setPressed(document.getElementById("pause"),false)}controls.autoRotate=!controls.autoRotate;setPressed(this,controls.autoRotate)};
 controls.addEventListener('start',()=>{if(introState.active)finishIntro();transition=null;controls.autoRotate=false;setPressed(document.getElementById('rotate'),false)});
@@ -1280,6 +1297,20 @@ let toastTimer;function toast(message){const el=document.getElementById('toast')
 document.getElementById('capture').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download='杭师大行政楼-'+({day:'日景',night:'夜景',clay:'素模'}[mode])+'.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('画面已生成，请查看浏览器下载')};
 let wasMobile=innerWidth<760;addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(wasMobile!==(innerWidth<760)){wasMobile=innerWidth<760;preset(currentView,true)}});
 applyLighting();preset('hero',true);document.getElementById('loading').hidden=true;startIntro();
+if(campusEmbedded){
+ document.documentElement.dataset.campusReady='true';
+ parent.postMessage({type:'campus:ready'},location.origin);
+ addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='campus:control')return;
+  const {action,value}=event.data;
+  if(action==='light'&&typeof value==='number'&&[8.5,14,18.5].includes(value)){userOverrodeTime=true;settings.dayTime=value;syncSettings();}
+  if(action==='pause'&&typeof value==='boolean'){
+   paused=value;
+   if(paused){finishIntro();controls.autoRotate=false;}
+  }
+  if(action==='reset'){paused=false;preset('hero');}
+ });
+}
 let lastFrame=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;if(document.hidden)return;
 if(transition){let k=Math.min(1,(now-transition.start)/1000);k=1-Math.pow(1-k,3);camera.position.lerpVectors(transition.a,transition.p,k);controls.target.lerpVectors(transition.b,transition.t,k);if(k>=1)transition=null}
@@ -1290,5 +1321,5 @@ if(!paused){coverTime+=dt;animateOpening(dt);clouds.forEach((c,i)=>{c.position.x
 controls.update();if(ribbonGroup.visible)updateRibbonSize();renderer.render(scene,camera)}requestAnimationFrame(loop);
 window.modelInfo={primitiveCount,materials:Object.keys(mats).length,source:'shared scene.json',ready:true};
 }catch(e){fail('请使用支持 WebGL 的 Edge 或 Chrome，并检查浏览器图形加速设置。错误：'+e.message)}
-function fail(s){document.getElementById('loading').hidden=true;document.getElementById('error').hidden=false;document.getElementById('errorText').textContent=s}
+function fail(s){if(campusEmbedded)parent.postMessage({type:'campus:error'},location.origin);document.getElementById('loading').hidden=true;document.getElementById('error').hidden=false;document.getElementById('errorText').textContent=s}
 </script></body></html>
