@@ -154,11 +154,10 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
         <div>
           <div className="flex items-center gap-2 text-primary"><CalendarBlank className="size-5" weight="duotone" /><span className="text-xs font-medium">我的课程安排</span></div>
           <h1 className="mt-3 text-3xl font-semibold text-white">个人课表</h1>
-          <p className="mt-2 text-sm text-white/45">按星期和时间段查看学校课程；支持表格课表、列表课表截图，可一次批量导入多张。</p>
+
         </div>
         <div className="flex flex-wrap items-stretch gap-3">
           <label
-            data-tour="schedule-import"
             onDragEnter={(event) => { event.preventDefault(); if (!busy) setIsDragging(true); }}
             onDragOver={(event) => { event.preventDefault(); if (!busy) setIsDragging(true); }}
             onDragLeave={() => setIsDragging(false)}
@@ -199,7 +198,7 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
         <button disabled={busy} onClick={saveParsed} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">确认保存 {parsed.length} 门课程</button>
       </section>}
 
-      <section data-tour="schedule-grid" className="rounded-2xl border border-white/10 bg-black/15 p-4 md:p-5">
+      <section className="rounded-2xl border border-white/10 bg-black/15 p-4 md:p-5">
         <div className="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
           <div>
             <h2 className="text-base font-semibold text-white">空白课表模板</h2>
@@ -246,9 +245,9 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
             </div>
           </div>
         </div>
-        <p className="mt-3 text-[11px] text-white/30">点击任意空白时间格，可以直接带入星期、节次和时间，再填写课程名称。</p>
+
       </section>
-      <p className="text-xs text-white/30">支持 PDF、JPG、JPEG、PNG；可识别表格课表（横表头星期）和列表课表，支持一次拖入/选择多张批量导入。</p>
+
     </div>
   );
 }

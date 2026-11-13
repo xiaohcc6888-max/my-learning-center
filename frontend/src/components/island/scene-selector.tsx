@@ -30,7 +30,7 @@ export function SceneSelector() {
   const activeIndex = SCENE_GALLERY.findIndex((s) => s.value === scene);
 
   return (
-    <div ref={containerRef} className="relative inline-block" data-tour="scene-selector">
+    <div ref={containerRef} className="relative inline-block">
       {/* 场景切换按钮：样式与"沉浸模式"按钮一致，跟随主题色 */}
       <button
         type="button"

@@ -9,7 +9,6 @@ import {
   ListChecks,
   List,
   Note,
-  Question,
   SignOut,
   X,
   Leaf,
@@ -32,7 +31,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { useSceneCopy } from "@/context/scene-context";
-import { useOnboarding } from "@/components/onboarding/onboarding-provider";
+import { PaletteSwitch } from "@/components/campus/palette-switch";
+import { CampusClock } from "@/components/campus/campus-time";
 
 interface TopNavProps {
   user: {
@@ -73,7 +73,6 @@ export function TopNav({ user }: TopNavProps) {
     return () => window.removeEventListener("avatar:changed", onAvatarChanged);
   }, []);
   const { labelShort } = useSceneCopy();
-  const { startTour } = useOnboarding();
 
   // 主要导航（顶部居中显示）：第一项按场景动态，其余静态
   const mainNav = [
@@ -108,6 +107,8 @@ export function TopNav({ user }: TopNavProps) {
           {/* 右侧：通知 + 用户菜单（桌面） */}
           <div className="dashboard-nav__tools pointer-events-auto hidden items-center gap-1 rounded-full border border-white/12 bg-[var(--surface-nav-bg)] p-1.5 shadow-xl backdrop-blur-2xl lg:flex">
             <NotificationBell />
+            <PaletteSwitch />
+            <CampusClock compact />
             <DropdownMenu>
               <DropdownMenuTrigger aria-label="打开用户菜单" className="flex items-center gap-2 rounded-full bg-white/7 p-1 backdrop-blur-sm transition-all hover:bg-white/12">
                 <AppAvatar image={avatarId} name={user.name ?? "U"} size="sm" />
@@ -121,13 +122,6 @@ export function TopNav({ user }: TopNavProps) {
                   </div>
                 </div>
                 <div className="h-px bg-white/5 mx-2" />
-                <DropdownMenuItem
-                  onClick={startTour}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-4 py-2 text-sm text-white/75 transition-colors focus:bg-white/6 hover:bg-white/6 focus:text-white hover:text-white"
-                >
-                  <Question weight="fill" className="size-4 text-primary" />
-                  新手引导
-                </DropdownMenuItem>
                 <div className="h-px bg-white/5 mx-2" />
                 <DropdownMenuItem
                   onClick={async () => {
@@ -148,7 +142,8 @@ export function TopNav({ user }: TopNavProps) {
           </div>
 
           {/* 移动端：汉堡菜单 */}
-          <div className="pointer-events-auto lg:hidden">
+          <div className="pointer-events-auto flex items-center gap-2 lg:hidden">
+            <PaletteSwitch />
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger className="flex items-center gap-2 rounded-md border border-white/25 bg-white/10 p-1.5 pr-3 text-white">
                 <List className="h-4 w-4" />
@@ -166,6 +161,7 @@ export function TopNav({ user }: TopNavProps) {
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
+                <div className="px-4 pt-3"><CampusClock compact /></div>
                 <nav className="grid gap-1 p-3">
                   {fullNav.map((item) => (
                     <Link

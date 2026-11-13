@@ -4,7 +4,7 @@
 import { requireAuth } from "@/lib/auth-utils";
 import { TopNav } from "@/components/layout/top-nav";
 import { DailyAgentCheck } from "@/components/dashboard/daily-agent-check";
-import { OnboardingProvider } from "@/components/onboarding/onboarding-provider";
+import { LearningBackdrop } from "@/components/campus/learning-backdrop";
 
 export default async function DashboardLayout({
   children,
@@ -15,12 +15,11 @@ export default async function DashboardLayout({
 
   return (
     <div className="scenic-shell relative flex min-h-[100dvh] flex-col">
-      <OnboardingProvider userId={user.id}>
+      <LearningBackdrop />
         <TopNav user={user} />
-        <main className="relative flex flex-1 flex-col px-0 py-0">
+        <main className="relative z-10 flex flex-1 flex-col px-0 py-0">
           {children}
         </main>
-      </OnboardingProvider>
       <DailyAgentCheck />
     </div>
   );

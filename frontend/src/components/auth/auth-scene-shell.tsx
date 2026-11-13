@@ -44,12 +44,12 @@ const SCENE_VISUALS: Record<SceneType, SceneAuthVisual> = {
     heroMutedClass: "text-white/36",
   },
   cloud: {
-    wrapperBg: "bg-[#efe7d2]",
-    overlayGradient: "from-[#efe7d2]/0 via-[#efe7d2]/0 to-[#efe7d2]/0",
-    mobileOverlayClass: "bg-[#efe7d2]",
-    heroHeadingAccent: "text-[#8a6f4a]",
-    heroSloganClass: "text-[#6b5436]/75",
-    heroMutedClass: "text-[#6b5436]/65",
+    wrapperBg: "bg-[#e8f2fa]",
+    overlayGradient: "from-[#e8f2fa]/0 via-[#e8f2fa]/0 to-[#e8f2fa]/0",
+    mobileOverlayClass: "bg-[#e8f2fa]",
+    heroHeadingAccent: "text-[#126795]",
+    heroSloganClass: "text-[#345d7c]/75",
+    heroMutedClass: "text-[#345d7c]/65",
   },
 };
 
@@ -72,7 +72,7 @@ const SCENE_HERO_COPY: Record<
     mutedB: "看见持续的进步",
   },
   cloud: {
-    eyebrow: "卡其 · 你的个人学习空间",
+    eyebrow: "淡蓝 · 你的个人学习空间",
     title: ["让每一次专注", "都柔软而悠长"],
     slogan: "在清晰安静的学习空间里，把计划、记录、专注都稳稳推进。",
     mutedA: "数据只属于你",

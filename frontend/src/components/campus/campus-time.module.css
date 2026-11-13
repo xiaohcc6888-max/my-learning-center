@@ -1,0 +1,25 @@
+.clock { display: flex; gap: 16px; align-items: center; color: var(--theme-foreground, #21435c); position: relative; }
+.face { width: 104px; height: 104px; border: 1px solid #0585d04a; border-radius: 50%; background: #ffffff70; position: relative; flex: 0 0 auto; }
+.tick { position: absolute; left: calc(50% - 1px); top: 5px; width: 2px; height: 5px; background: #417eaa80; transform-origin: 1px 46px; }
+.faceCrest { position: absolute; width: 46%; height: 46%; left: 27%; top: 27%; opacity: .13; mix-blend-mode: multiply; }
+.mottoTop,.mottoBottom { position: absolute; font: 9px "KaiTi",serif; letter-spacing: .45em; left: 37%; color: #4e7590; }
+.mottoTop { top: 16px; }.mottoBottom { bottom: 15px; }
+.hour,.minute,.second { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; border-radius: 2px; transform-origin: bottom center; background: #214f74; }
+.hour { height: 24%; width: 3px; }.minute { height: 34%; }.second { height: 39%; width: 1px; background: #0585d0; }.hub { width: 6px; height: 6px; background: #0585d0; position: absolute; top: calc(50% - 3px); left: calc(50% - 3px); border-radius: 50%; }
+.clockText { display: flex; flex-direction: column; gap: 4px; }
+.clockLabel { font-size: 10px; color: var(--theme-muted-foreground,#526d83); }
+.digital { font-family: Georgia,"Times New Roman",serif; font-size: 28px; letter-spacing: .02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.date { font-size: 10px; color: var(--theme-muted-foreground,#526d83); }
+.settings { position: relative; }
+.settings summary { display: flex; list-style: none; cursor: pointer; gap: 6px; align-items: center; font-size: 11px; min-height: 28px; color: var(--theme-primary,#126795); }
+.settings summary::-webkit-details-marker { display: none; }
+.popover { position: absolute; z-index: 60; right: 0; top: calc(100% + 10px); width: 280px; max-width: calc(100vw - 44px); padding: 20px; border: 1px solid var(--theme-border,#b4cada); border-radius: 10px; background: var(--theme-popover,#f2f8fc); color: var(--theme-foreground,#21435c); box-shadow: 0 14px 45px #21435c1a; }
+.popover strong { font-size: 16px; }.zone { display: block; font-size: 10px; margin: 5px 0 18px; opacity: .8; }
+.popover form { display: grid; gap: 10px; }.popover label { font-size: 12px; }
+.popover input { width: 100%; border: 1px solid var(--theme-border,#b4cada); background: var(--theme-background,#e8f2fa); border-radius: 5px; padding: 10px; font: inherit; font-size: 18px; color: inherit; }
+.confirm { border: 0; border-radius: 6px; padding: 12px 18px; min-height: 44px; background: var(--theme-primary,#126795); color: var(--theme-primary-foreground,#fff); cursor: pointer; font: inherit; font-size: 13px; }
+.alarmTools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }.alarmTools button { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--theme-border,#b4cada); color: inherit; background: transparent; border-radius: 5px; font-size: 11px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+.feedback { font-size: 12px; margin: 12px 0 0; }.note { font-size: 10px; line-height: 1.7; opacity: .85; margin: 10px 0 0; }
+.compact .clockLabel { display: none; }.compact .digital { font: 13px "Microsoft YaHei",sans-serif; }.compact .settings summary { font-size: 10px; min-height: 22px; }
+.clock :is(button,input,summary):focus-visible { outline: 2px solid #0585d0; outline-offset: 4px; }
+@media(max-width:540px) { .clock { gap: 7px; }.face { width: 52px; height: 52px; }.tick { top: 3px; height: 3px; transform-origin: 1px 22px; }.mottoTop,.mottoBottom { display: none; }.digital { font-size: 18px; }.clockLabel { font-size: 8px; }.date { display: none; }.settings summary { font-size: 10px; }.clockText { gap: 3px; }.compact .digital { font-size: 12px; } }

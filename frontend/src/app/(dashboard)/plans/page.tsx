@@ -47,7 +47,7 @@ export default async function PlansPage() {
           <div>
             <p className="product-eyebrow">Learning map</p>
             <h1 className="product-title">计划</h1>
-            <p className="product-subtitle">把长期目标收拢成清晰、能执行的下一步。</p>
+
           </div>
           <AiPlanButton />
         </header>
@@ -77,7 +77,7 @@ export default async function PlansPage() {
             <div className="mb-4 flex items-end justify-between border-b border-white/8 pb-3">
               <div>
                 <h2 id="plan-list-title" className="text-sm font-medium text-foreground/90">全部计划</h2>
-                <p className="mt-1 text-xs text-muted-foreground">打开计划进入文档工作室，任务进度可在侧栏快速更新。</p>
+
               </div>
               <span className="text-xs tabular-nums text-muted-foreground">{plansWithProgress.length} 项</span>
             </div>

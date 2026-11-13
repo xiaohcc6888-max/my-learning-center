@@ -162,7 +162,6 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          data-tour="docs-new"
           onClick={createDocument}
           disabled={creating}
           className="flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
@@ -197,9 +196,7 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
         <div className="mt-6 flex min-h-64 flex-col items-center justify-center border border-dashed border-white/16 bg-black/10 px-5 text-center">
           <FileText className="size-8 text-primary" weight="duotone" />
           <h2 className="mt-4 text-base font-medium text-white">还没有文档</h2>
-          <p className="mt-1 max-w-sm text-sm leading-6 text-white/42">
-            新建一篇，或导入本地的 Markdown 文件，再用离线整理面板配合豆包整理内容。
-          </p>
+
         </div>
       ) : (
         <section className="overflow-hidden rounded-lg border border-white/9 bg-[var(--surface-panel-bg)] backdrop-blur-xl" aria-label="文档列表">

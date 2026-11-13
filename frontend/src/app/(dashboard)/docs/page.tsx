@@ -13,9 +13,7 @@ export default async function DocsPage() {
         <div>
           <p className="product-eyebrow">Doc studio</p>
           <h1 className="product-title">文档</h1>
-          <p className="product-subtitle">
-            写作、阅读与知识库整理集中在一个安静的工作空间。
-          </p>
+
         </div>
       </header>
 

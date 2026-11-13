@@ -1456,7 +1456,7 @@
 /* ── 个人版固定卡其视觉 ─────────────────────────────────────────
    页面统一使用参考图中的奶油卡其底色与暖棕文字，不再显示雨林/雪景背景。
    保留原有组件结构和功能，只把场景层收束为一套安静、易阅读的工作台。 */
-html[data-scene="cloud"] {
+html[data-scene="cloud"][data-palette="khaki"] {
   color-scheme: light;
   --theme-background: #efe7d2;
   --theme-foreground: #4a3a28;
@@ -1534,40 +1534,40 @@ html[data-scene="cloud"] {
   --rf-mobile-nav-bg: rgba(247, 241, 226, 0.98);
 }
 
-html[data-scene="cloud"] body {
+html[data-scene="cloud"][data-palette="khaki"] body {
   background: #efe7d2;
   color: #4a3a28;
 }
 
-html[data-scene="cloud"] .bg-video,
-html[data-scene="cloud"] .bg-video-overlay {
+html[data-scene="cloud"][data-palette="khaki"] .bg-video,
+html[data-scene="cloud"][data-palette="khaki"] .bg-video-overlay {
   display: none !important;
 }
 
 /* 原页面大量使用白色工具类；在卡其模式下统一转为暖棕，避免浅底低对比。 */
-html[data-scene="cloud"] .scenic-shell .text-white,
-html[data-scene="cloud"] .scenic-shell [class~="text-white"] {
+html[data-scene="cloud"][data-palette="khaki"] .scenic-shell .text-white,
+html[data-scene="cloud"][data-palette="khaki"] .scenic-shell [class~="text-white"] {
   color: #4a3a28 !important;
 }
 
-html[data-scene="cloud"] .scenic-shell [class*="text-white/"] {
+html[data-scene="cloud"][data-palette="khaki"] .scenic-shell [class*="text-white/"] {
   color: color-mix(in srgb, #4a3a28 68%, transparent) !important;
 }
 
-html[data-scene="cloud"] .scenic-shell [class*="border-white"] {
+html[data-scene="cloud"][data-palette="khaki"] .scenic-shell [class*="border-white"] {
   border-color: rgba(130, 105, 60, 0.18) !important;
 }
 
-html[data-scene="cloud"] .scenic-shell [class*="bg-white"] {
+html[data-scene="cloud"][data-palette="khaki"] .scenic-shell [class*="bg-white"] {
   background-color: rgba(255, 255, 255, 0.32) !important;
 }
 
-html[data-scene="cloud"] .scenic-shell [class*="bg-black"] {
+html[data-scene="cloud"][data-palette="khaki"] .scenic-shell [class*="bg-black"] {
   background-color: rgba(106, 79, 44, 0.06) !important;
 }
 
 /* ThemeProvider 默认会给 html 加 dark；提高选择器优先级，确保旧的暗色覆盖不再生效。 */
-html.dark[data-scene="cloud"] {
+html.dark[data-scene="cloud"][data-palette="khaki"] {
   --theme-background: #efe7d2;
   --theme-card: rgba(255, 255, 255, 0.46);
   --theme-popover: rgba(247, 241, 226, 0.98);
@@ -1584,4 +1584,137 @@ html.dark[data-scene="cloud"] {
   --theme-sidebar-accent-foreground: #5f482d;
   --theme-sidebar-border: rgba(130, 105, 60, 0.16);
   --theme-sidebar: rgba(239, 231, 210, 0.92);
+}
+
+/* ── 默认淡蓝视觉 ─────────────────────────────────────────
+   页面统一使用参考图中的淡蓝底色与深蓝文字，不再显示雨林/雪景背景。
+   保留原有组件结构和功能，只把场景层收束为一套安静、易阅读的工作台。 */
+html[data-scene="cloud"]:not([data-palette="khaki"]) {
+  color-scheme: light;
+  --theme-background: #e8f2fa;
+  --theme-foreground: #21435c;
+  --theme-card: rgba(255, 255, 255, 0.46);
+  --theme-card-foreground: #21435c;
+  --theme-popover: rgba(244, 249, 253, 0.98);
+  --theme-popover-foreground: #21435c;
+  --theme-primary: #126795;
+  --theme-primary-foreground: #f7fbff;
+  --theme-secondary: rgba(45, 104, 148, 0.1);
+  --theme-secondary-foreground: #345d7c;
+  --theme-muted: rgba(45, 104, 148, 0.08);
+  --theme-muted-foreground: #496b85;
+  --theme-accent: rgba(80, 145, 190, 0.18);
+  --theme-accent-foreground: #254c6a;
+  --theme-border: rgba(65, 111, 149, 0.2);
+  --theme-input: rgba(65, 111, 149, 0.12);
+  --theme-ring: #126795;
+  --theme-chart-1: #126795;
+  --theme-chart-2: #4b8dbd;
+  --theme-chart-3: #6ea7c9;
+  --theme-chart-4: #5885aa;
+  --theme-chart-5: #55949c;
+  --theme-sidebar-background: rgba(232, 242, 250, 0.92);
+  --theme-sidebar-foreground: #21435c;
+  --theme-sidebar-primary: #126795;
+  --theme-sidebar-primary-foreground: #f7fbff;
+  --theme-sidebar-accent: rgba(45, 104, 148, 0.1);
+  --theme-sidebar-accent-foreground: #254c6a;
+  --theme-sidebar-border: rgba(65, 111, 149, 0.16);
+  --theme-sidebar-ring: #126795;
+  --theme-sidebar: rgba(232, 242, 250, 0.92);
+  --surface-card-bg: rgba(255, 255, 255, 0.46);
+  --surface-card-border: rgba(65, 111, 149, 0.18);
+  --surface-card-shadow: 0 8px 28px rgba(44, 88, 124, 0.08);
+  --surface-input-bg: rgba(255, 255, 255, 0.34);
+  --surface-input-border: rgba(65, 111, 149, 0.18);
+  --surface-glass-bg: rgba(255, 255, 255, 0.32);
+  --surface-glass-border: rgba(65, 111, 149, 0.16);
+  --surface-glass-shadow: 0 12px 36px rgba(44, 88, 124, 0.09);
+  --surface-glass-strong-bg: rgba(244, 249, 253, 0.78);
+  --surface-glass-strong-border: rgba(65, 111, 149, 0.2);
+  --surface-glass-strong-shadow: 0 16px 42px rgba(44, 88, 124, 0.12);
+  --surface-page-bg: rgba(255, 255, 255, 0.24);
+  --surface-page-border: rgba(65, 111, 149, 0.14);
+  --surface-page-shadow: 0 16px 42px rgba(44, 88, 124, 0.08);
+  --surface-darkglass-bg: rgba(194, 216, 234, 0.34);
+  --surface-darkglass-border: rgba(65, 111, 149, 0.16);
+  --surface-darkglass-shadow: 0 12px 36px rgba(44, 88, 124, 0.1);
+  --surface-product: rgba(255, 255, 255, 0.38);
+  --surface-product-border: rgba(65, 111, 149, 0.16);
+  --surface-product-shadow: 0 18px 42px rgba(44, 88, 124, 0.08);
+  --surface-metric-bg: rgba(194, 216, 234, 0.28);
+  --surface-panel-bg: rgba(255, 255, 255, 0.34);
+  --surface-panel-border: rgba(65, 111, 149, 0.16);
+  --surface-panel-shadow: 0 14px 34px rgba(44, 88, 124, 0.08);
+  --surface-row-hover-bg: rgba(199, 222, 240, 0.3);
+  --surface-row-hover-border: rgba(45, 104, 148, 0.34);
+  --surface-rainforest-bg: rgba(255, 255, 255, 0.3);
+  --surface-rainforest-border: rgba(65, 111, 149, 0.16);
+  --surface-rainforest-shadow: 0 18px 42px rgba(44, 88, 124, 0.1);
+  --surface-nav-bg: rgba(244, 249, 253, 0.9);
+  --surface-nav-hover-bg: rgba(245, 251, 255, 0.98);
+  --surface-nav-hover-border: rgba(45, 104, 148, 0.32);
+  --text-eyebrow: #126795;
+  --text-title: #21435c;
+  --text-subtitle: rgba(52, 93, 124, 0.74);
+  --text-heading: rgba(33, 67, 92, 0.9);
+  --text-heading-muted: rgba(52, 93, 124, 0.58);
+  --text-field-label: rgba(52, 93, 124, 0.8);
+  --rf-panel-bg: rgba(255, 255, 255, 0.3);
+  --rf-panel-left-bg: rgba(244, 249, 253, 0.72);
+  --rf-panel-center-bg: rgba(255, 255, 255, 0.24);
+  --rf-panel-right-bg: rgba(244, 249, 253, 0.58);
+  --rf-mobile-nav-bg: rgba(244, 249, 253, 0.98);
+}
+
+html[data-scene="cloud"]:not([data-palette="khaki"]) body {
+  background: #e8f2fa;
+  color: #21435c;
+}
+
+html[data-scene="cloud"]:not([data-palette="khaki"]) .bg-video,
+html[data-scene="cloud"]:not([data-palette="khaki"]) .bg-video-overlay {
+  display: none !important;
+}
+
+/* 原页面大量使用白色工具类；在卡其模式下统一转为暖棕，避免浅底低对比。 */
+html[data-scene="cloud"]:not([data-palette="khaki"]) .scenic-shell .text-white,
+html[data-scene="cloud"]:not([data-palette="khaki"]) .scenic-shell [class~="text-white"] {
+  color: #21435c !important;
+}
+
+html[data-scene="cloud"]:not([data-palette="khaki"]) .scenic-shell [class*="text-white/"] {
+  color: color-mix(in srgb, #21435c 68%, transparent) !important;
+}
+
+html[data-scene="cloud"]:not([data-palette="khaki"]) .scenic-shell [class*="border-white"] {
+  border-color: rgba(65, 111, 149, 0.18) !important;
+}
+
+html[data-scene="cloud"]:not([data-palette="khaki"]) .scenic-shell [class*="bg-white"] {
+  background-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+html[data-scene="cloud"]:not([data-palette="khaki"]) .scenic-shell [class*="bg-black"] {
+  background-color: rgba(44, 88, 124, 0.06) !important;
+}
+
+/* ThemeProvider 默认会给 html 加 dark；提高选择器优先级，确保旧的暗色覆盖不再生效。 */
+html.dark[data-scene="cloud"]:not([data-palette="khaki"]) {
+  --theme-background: #e8f2fa;
+  --theme-card: rgba(255, 255, 255, 0.46);
+  --theme-popover: rgba(244, 249, 253, 0.98);
+  --theme-secondary: rgba(45, 104, 148, 0.1);
+  --theme-secondary-foreground: #345d7c;
+  --theme-muted: rgba(45, 104, 148, 0.08);
+  --theme-muted-foreground: #496b85;
+  --theme-accent: rgba(80, 145, 190, 0.18);
+  --theme-accent-foreground: #254c6a;
+  --theme-border: rgba(65, 111, 149, 0.2);
+  --theme-input: rgba(65, 111, 149, 0.12);
+  --theme-sidebar-background: rgba(232, 242, 250, 0.92);
+  --theme-sidebar-accent: rgba(45, 104, 148, 0.1);
+  --theme-sidebar-accent-foreground: #254c6a;
+  --theme-sidebar-border: rgba(65, 111, 149, 0.16);
+  --theme-sidebar: rgba(232, 242, 250, 0.92);
 }

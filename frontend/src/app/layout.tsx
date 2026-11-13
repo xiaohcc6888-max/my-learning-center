@@ -3,6 +3,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import ClickSpark from "@/components/landing/ClickSpark";
 import { SceneProvider } from "@/context/scene-context";
+import { CampusTimeProvider } from "@/components/campus/campus-time";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <SceneProvider>
+          <CampusTimeProvider>
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"
@@ -39,6 +41,7 @@ export default function RootLayout({
             </div>
             <Toaster closeButton />
           </ThemeProvider>
+          </CampusTimeProvider>
         </SceneProvider>
       </body>
     </html>

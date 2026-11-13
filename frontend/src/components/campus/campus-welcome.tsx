@@ -4,17 +4,20 @@ import Link from "next/link";
 import { ArrowUpRight, ArrowsClockwise, Pause, Play, Sun, SunHorizon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./campus-welcome.module.css";
+import { CampusClock } from "./campus-time";
+import { useScene } from "@/context/scene-context";
 
 const lights = [
   { id: "morning", label: "晨光", hour: 8.5, icon: SunHorizon },
   { id: "day", label: "晴昼", hour: 14, icon: Sun },
   { id: "dusk", label: "暮色", hour: 18.5, icon: SunHorizon },
 ] as const;
-type Light = (typeof lights)[number]["id"];
+type Light = (typeof lights)[number]["id"] | "live";
 
 export function CampusWelcome() {
   const scene = useRef<HTMLIFrameElement>(null);
-  const [light, setLight] = useState<Light>("day");
+  const [light, setLight] = useState<Light>("live");
+  const { palette } = useScene();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -42,6 +45,13 @@ export function CampusWelcome() {
     return () => { window.removeEventListener("message", receive); window.clearInterval(timer); };
   }, []);
 
+  useEffect(() => {
+    if (!ready) return;
+    scene.current?.contentWindow?.postMessage({ type: "campus:control", action: "palette", value: palette }, location.origin);
+    if (light === "live") scene.current?.contentWindow?.postMessage({ type: "campus:control", action: "live" }, location.origin);
+    else scene.current?.contentWindow?.postMessage({ type: "campus:control", action: "light", value: lights.find((item) => item.id === light)!.hour }, location.origin);
+  }, [ready, light, palette]);
+
   function command(action: string, value?: number | boolean) {
     scene.current?.contentWindow?.postMessage({ type: "campus:control", action, value }, window.location.origin);
   }
@@ -49,22 +59,23 @@ export function CampusWelcome() {
   return (
     <main className={styles.welcome} data-light={light}>
       <header className={styles.header}>
-        <div className={styles.identity}>
+        <div className={styles.brand}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/campus/hznu-crest.jpg" alt="杭州师范大学校徽" className={styles.crest} />
+          <div className={styles.identity}>
           <span className={styles.school}>杭州师范大学</span>
           <span className={styles.schoolEnglish} lang="en">Hangzhou Normal University</span>
+          </div>
         </div>
-        <span className={styles.project}>我的学习空间</span>
+        <CampusClock />
       </header>
 
       <section className={styles.hero} aria-labelledby="welcome-title">
         <div className={styles.introduction}>
-          <p className={styles.context}>从熟悉的校园，回到自己的学习节奏。</p>
           <h1 id="welcome-title" className={styles.title}>我的<span>学习空间</span></h1>
-          <p className={styles.description}>整理课程与资料，安排学习计划，<br className={styles.desktopBreak} />留住每一次专注。</p>
           <Link href="/dashboard" className={styles.enter}>
             进入学习空间 <ArrowUpRight size={21} weight="regular" aria-hidden="true" />
           </Link>
-          <p className={styles.entryHint}>课程、计划与笔记，都在这里。</p>
         </div>
 
         <figure className={styles.campus}>
@@ -87,12 +98,11 @@ export function CampusWelcome() {
             {!ready && !failed && <span className={styles.loading} role="status">正在展开校园光景…</span>}
           </div>
           <figcaption className={styles.caption}>
-            <span><strong>杭师大行政楼</strong><span className={styles.sceneHint}>{failed ? "校园实景" : "拖动看看校园的另一面"}</span></span>
             {!failed && <div className={styles.sceneActions}>
               <button type="button" disabled={!ready} onClick={() => { command("pause", !paused); setPaused(!paused); }} aria-label={paused ? "继续场景动画" : "暂停场景动画"} aria-pressed={paused}>
                 {paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
               </button>
-              <button type="button" disabled={!ready} onClick={() => { command("reset"); setPaused(false); }} aria-label="重置建筑视角"><ArrowsClockwise size={18} aria-hidden="true" /></button>
+              <button type="button" disabled={!ready} onClick={() => { command("reset"); setPaused(false); }} aria-label="重置场景"><ArrowsClockwise size={18} aria-hidden="true" /></button>
             </div>}
           </figcaption>
         </figure>
@@ -102,7 +112,8 @@ export function CampusWelcome() {
         <div className={styles.motto} aria-label="杭师大校训：勤慎诚恕，博雅精进"><span>勤慎诚恕</span><span>博雅精进</span></div>
         <div className={styles.lightControl} role="group" aria-label="校园光影">
           <span className={styles.lightLabel}>校园光影</span>
-          {lights.map(({ id, label, hour, icon: Icon }) => <button key={id} type="button" aria-pressed={light === id} disabled={!ready || failed} onClick={() => { setLight(id); command("light", hour); }}><Icon size={17} aria-hidden="true" />{label}</button>)}
+          <button type="button" aria-pressed={light === "live"} onClick={() => setLight("live")}>跟随此刻</button>
+          {lights.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={light === id} onClick={() => setLight(id)}><Icon size={17} aria-hidden="true" />{label}</button>)}
         </div>
         <span className={styles.personal}>个人学习项目</span>
       </footer>

@@ -22,6 +22,10 @@ interface SceneContextValue {
   setScene: (scene: SceneType) => void;
   /** 当前场景的所有 UI 文案（标题 / slogan / 按钮 / toast 等，直接按语义字段读） */
   copy: SceneCopy;
+  palette: "blue" | "khaki" | "ocean";
+  setPalette: (palette: "blue" | "khaki" | "ocean") => void;
+  backgroundPaused: boolean;
+  setBackgroundPaused: (value: boolean) => void;
 }
 
 const SceneContext = createContext<SceneContextValue | undefined>(undefined);
@@ -39,16 +43,24 @@ function applySceneToDOM(scene: SceneType) {
 
 export function SceneProvider({ children }: { children: ReactNode }) {
   const [scene, setSceneState] = useState<SceneType>(DEFAULT_SCENE);
+  const [palette, setPaletteState] = useState<"blue" | "khaki" | "ocean">("ocean");
+  const [backgroundPaused, setBackgroundPaused] = useState(false);
 
-  // 个人版统一使用卡其视觉；旧版本保存的雨林/雪日偏好不再覆盖当前主题。
+  // 默认淡蓝色，卡其配色单独保存；保留原有场景切换接口。
   useEffect(() => {
-    const initial = DEFAULT_SCENE;
-    applySceneToDOM(initial);
-    if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, initial);
+    const timer = setTimeout(() => {
+      try {
+        const raw = localStorage.getItem("learning-space-palette-v2");
+        const saved = raw === "khaki" || raw === "blue" ? raw : "ocean";
+        setPaletteState(saved); document.documentElement.dataset.palette = saved;
+      } catch { document.documentElement.dataset.palette = "blue"; }
+      applySceneToDOM(DEFAULT_SCENE);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
-  const setScene: SceneContextValue["setScene"] = () => {
-    const next = DEFAULT_SCENE;
+  const setScene: SceneContextValue["setScene"] = (value) => {
+    const next = asSceneType(value);
     setSceneState(next);
     applySceneToDOM(next);
     if (typeof window !== "undefined") {
@@ -56,11 +68,18 @@ export function SceneProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // 文案绑定：scene 变了 copy 自动切到对应配置
-  const copy = useMemo<SceneCopy>(() => SCENE_COPY[scene], [scene]);
+  const setPalette: SceneContextValue["setPalette"] = (value) => {
+    const next = value === "khaki" || value === "blue" ? value : "ocean";
+    setPaletteState(next); document.documentElement.dataset.palette = next;
+    setScene(DEFAULT_SCENE);
+    try { localStorage.setItem("learning-space-palette-v2", next); } catch { /* Optional persistence. */ }
+  };
+  const copy = useMemo<SceneCopy>(() => palette === "khaki" && scene === "cloud"
+    ? { ...SCENE_COPY.cloud, labelShort: "卡其", labelLong: "卡其", roomTitle: "卡其自习室", roomSlogan: "在安静的卡其底色上，按自己的节奏推进学习。" }
+    : SCENE_COPY[scene], [scene, palette]);
 
   return (
-    <SceneContext.Provider value={{ scene, setScene, copy }}>
+    <SceneContext.Provider value={{ scene, setScene, copy, palette, setPalette, backgroundPaused, setBackgroundPaused }}>
       {children}
     </SceneContext.Provider>
   );

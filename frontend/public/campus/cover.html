@@ -1109,11 +1109,11 @@ const dockBody=document.getElementById('dockBody');
 dockBody.append(document.querySelector('.toolbar'),document.querySelector('.top nav'),document.getElementById('settingsPanel'),document.getElementById('drawer'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('controlDock').open=false});
 
-const campusEmbedded=new URLSearchParams(location.search).get('embedded')==='1';
+const campusEmbedded=new URLSearchParams(location.search).get('embedded')==='1';let campusPalette='blue';
 if(campusEmbedded){
  document.body.classList.add('campus-embedded');
  const style=document.createElement('style');
- style.textContent='body.campus-embedded{background:#e4edf0}body.campus-embedded .top,body.campus-embedded .bottom,body.campus-embedded #bjClock,body.campus-embedded #controlDock,body.campus-embedded #introStatus,body.campus-embedded #restoreUI{display:none!important}body.campus-embedded #loading{background:#e4edf0}';
+ style.textContent='body.campus-embedded{background:#e8f2fa}body.campus-embedded .top,body.campus-embedded .bottom,body.campus-embedded #bjClock,body.campus-embedded #controlDock,body.campus-embedded #introStatus,body.campus-embedded #restoreUI{display:none!important}body.campus-embedded #loading{background:#e8f2fa}';
  document.head.appendChild(style);
 }
 try{
@@ -1217,7 +1217,7 @@ function applyLighting(){
  mode=night>.65?'night':'day';document.body.classList.toggle('night',night>.65);
  const daySky=new THREE.Color(campusEmbedded?0xe4edf0:0xc6dce4),sunsetSky=new THREE.Color(campusEmbedded?0xddcfc8:0xc2aba0),nightSky=new THREE.Color(0x0c1a28);
  scene.background=daySky.lerp(sunsetSky,warm*.75).lerp(nightSky,night);
- if(campusEmbedded)scene.background.set(time===8.5?0xe9ece7:time===18.5?0xddcfc8:0xe4edf0);
+ if(campusEmbedded)scene.background.set(campusPalette==='khaki'?0xefe7d2:0xe8f2fa);
  // Closer fog (earth-migration style depth cue) without hiding the towers.
  const fogNear=280+420*(1-night), fogFar=780+900*(1-night);
  scene.fog=new THREE.Fog(scene.background,fogNear,fogFar);
@@ -1227,6 +1227,7 @@ function applyLighting(){
  sun.intensity=(.55+1.5*Math.max(0,Math.sin(solarAngle)))*(1-night)+.05*night;
  sun.color.set(0xfff1d9).lerp(new THREE.Color(0xffad61),warm*.8).lerp(new THREE.Color(0x94b4d9),night);
  hemi.intensity=.76*(1-night)+.1*night;fill.intensity=.34*(1-night)+.08*night;
+ if(campusEmbedded){hemi.intensity=Math.max(.48,hemi.intensity);fill.intensity=Math.max(.24,fill.intensity);sun.intensity=Math.max(.22,sun.intensity);}
  // Soft plaza fill so night strips read against ground (no extra point lights).
  if(!window.__plazaFill){window.__plazaFill=new THREE.DirectionalLight(0xffc878,.0);window.__plazaFill.position.set(20,40,120);scene.add(window.__plazaFill);}
  window.__plazaFill.intensity=.22*night*settings.lampPower;
@@ -1288,7 +1289,7 @@ function animateOpening(dt){if(!introState.active)return;introState.elapsed+=dt;
 }
 document.getElementById('replay').onclick=startIntro;document.getElementById('skip').onclick=finishIntro;
 document.getElementById('pause').onclick=function(){paused=!paused;this.textContent=paused?'继续动画':'暂停动画';setPressed(this,paused);if(paused){rememberOrbit=controls.autoRotate;controls.autoRotate=false;}else controls.autoRotate=rememberOrbit;};
-if(campusEmbedded){userOverrodeTime=true;syncSettings();}else syncFromBeijing();
+syncFromBeijing();
 
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>preset(b.dataset.view));document.getElementById('reset').onclick=()=>preset('hero');document.getElementById('rotate').onclick=function(){transition=null;if(introState.active)finishIntro();if(paused){paused=false;document.getElementById("pause").textContent="暂停动画";setPressed(document.getElementById("pause"),false)}controls.autoRotate=!controls.autoRotate;setPressed(this,controls.autoRotate)};
 controls.addEventListener('start',()=>{if(introState.active)finishIntro();transition=null;controls.autoRotate=false;setPressed(document.getElementById('rotate'),false)});
@@ -1303,7 +1304,9 @@ if(campusEmbedded){
  addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='campus:control')return;
   const {action,value}=event.data;
-  if(action==='light'&&typeof value==='number'&&[8.5,14,18.5].includes(value)){userOverrodeTime=true;settings.dayTime=value;syncSettings();}
+  if(action==='live')syncFromBeijing();
+  if(action==='palette'&&(value==='blue'||value==='khaki')){campusPalette=value;applyLighting();}
+  if(action==='light'&&typeof value==='number'&&value>=0&&value<24){userOverrodeTime=true;settings.dayTime=value;syncSettings();}
   if(action==='pause'&&typeof value==='boolean'){
    paused=value;
    if(paused){finishIntro();controls.autoRotate=false;}
