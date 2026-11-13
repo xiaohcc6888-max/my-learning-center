@@ -7,11 +7,12 @@ import { LocalTodoPanel } from "./local-todo-panel";
 import { LongPressExit } from "./long-press-exit";
 import { randomQuote } from "@/lib/quotes";
 import { useScene, useSceneCopy } from "@/context/scene-context";
+import { CampusDayPanel } from "@/components/campus/campus-day-panel";
 
 export function RainforestFocusRoom() {
   const [immersive, setImmersive] = useState(false);
   const { scene } = useScene();
-  const { roomTitle, roomSlogan } = useSceneCopy();
+  const { roomTitle } = useSceneCopy();
   const [quote, setQuote] = useState(() => randomQuote(scene));
 
   // 挂到 body 上复用 .rainforest-immersive 规则：隐藏顶部导航 / 悬浮球 / 环境音，并锁定滚动
@@ -43,13 +44,11 @@ export function RainforestFocusRoom() {
   }
 
   return (
-    <div className="flex flex-1 flex-col px-4 pt-24 sm:px-6">
+    <div className="flex flex-1 flex-col px-4 pt-8 sm:px-6">
       {/* 标题 */}
       <header className="product-header shrink-0">
         <div>
-          <p className="product-eyebrow">Deep focus</p>
           <h1 className="product-title">{roomTitle}</h1>
-          <p className="product-subtitle">{roomSlogan}</p>
         </div>
         <button
           type="button"
@@ -60,6 +59,7 @@ export function RainforestFocusRoom() {
           沉浸模式
         </button>
       </header>
+      <div className="mb-7"><CampusDayPanel /></div>
 
       {/* 三栏：番茄钟 | 背景 | 待办 */}
       <div className="flex flex-1 flex-col items-stretch gap-8 pb-8 lg:flex-row lg:items-center lg:gap-0">
