@@ -232,7 +232,8 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
 
     return (
       <div
-        className="absolute inset-0 grid transition-[grid-template-columns] duration-300 ease-in-out"
+        data-studio-mode={mode}
+        className="studio-editor-grid absolute inset-0 grid transition-[grid-template-columns] duration-300 ease-in-out"
         style={{
           gridTemplateColumns:
             !readOnly && mode === "split"

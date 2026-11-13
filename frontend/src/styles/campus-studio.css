@@ -1,0 +1,70 @@
+/* Editors inherit the same palette and backdrop as the learning workspace. */
+.studio-root.studio-theme-campus {
+  background: transparent;
+  color: var(--foreground);
+  --studio-base: var(--background);
+  --studio-text: var(--foreground);
+  --studio-text-muted: var(--muted-foreground);
+  --studio-heading: var(--foreground);
+  --studio-link: var(--primary);
+  --studio-mark-bg: var(--accent);
+  --studio-mark-fg: var(--foreground);
+  --studio-quote-bg: var(--muted);
+  --studio-quote-border: var(--primary);
+  --studio-code-bg: var(--background);
+  --studio-code-text: var(--foreground);
+  --studio-code-inline-bg: var(--muted);
+  --studio-code-inline-text: var(--primary);
+  --studio-hr: var(--border);
+  --studio-th-bg: var(--muted);
+  --studio-border: var(--border);
+  --studio-surface-alpha: 0.72;
+  --studio-header-alpha: 0.94;
+  --hljs-comment: var(--muted-foreground);
+  --hljs-keyword: #175f95;
+  --hljs-string: #256754;
+  --hljs-attr: #665295;
+  --hljs-number: #9b492c;
+  --hljs-builtin: #175f95;
+  --hljs-class: #256754;
+  scrollbar-color: var(--border) transparent;
+}
+
+.studio-theme-campus > .studio-surface-mask {
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+}
+
+.studio-theme-campus > header {
+  height: auto;
+  min-height: 3.5rem;
+}
+
+.studio-theme-campus .studio-read {
+  max-width: 76ch;
+  margin-inline: auto;
+}
+
+.studio-theme-campus .studio-read h1 {
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .studio-theme-campus .studio-editor-grid[data-studio-mode="split"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .studio-theme-campus .studio-editor-grid[data-studio-mode="split"] > :first-child {
+    display: none;
+  }
+
+  .studio-theme-campus .studio-read > div {
+    padding-inline: 1.25rem;
+  }
+
+  .studio-theme-campus [data-studio-panel="ai"] {
+    width: 100% !important;
+    transform: none !important;
+  }
+}

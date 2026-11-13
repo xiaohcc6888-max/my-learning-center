@@ -9,6 +9,7 @@
 @import "../styles/studio.css";
 
 @import "../styles/studio-theme.css";
+@import "../styles/campus-studio.css";
 @custom-variant dark (&:is(.dark *));
 
 /* ───────────────────────────────────────────────────────────────

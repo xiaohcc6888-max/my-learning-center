@@ -6,31 +6,21 @@ import {
   CaretLeft,
   ChatCircleText,
   CheckCircle,
-  CaretDown,
   DotsSixVertical,
   DownloadSimple,
   Eye,
   List,
-  Moon,
   PencilSimple,
   Sliders,
-  Snowflake,
   Sparkle,
   Spinner,
-  Sun,
-  TreeEvergreen,
   WarningCircle,
-  CloudSun,
-  Leaf,
-  type IconWeight,
 } from "@phosphor-icons/react";
 import { EditorPane, type EditorPaneHandle, type EditorPaneMode } from "./editor-pane";
 import { OutlinePanel } from "./outline-panel";
 import { AiChatPanel } from "./ai-chat-panel";
 import { extractHeadings } from "@/lib/studio/outline";
-import { useStudioTheme, type StudioPreset } from "./use-studio-theme";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import AccordionGallery, { type GalleryItem } from "./accordion-gallery";
+import { PaletteSwitch } from "@/components/campus/palette-switch";
 
 export interface MarkdownStudioDocument {
   id: string;
@@ -86,22 +76,6 @@ export function MarkdownStudio({
   const [aiExpanded, setAiExpanded] = useState(false);
   const [selectedQuote, setSelectedQuote] = useState<string | null>(null);
 
-  /* ── 编辑器预设套餐（7 套餐：3 场景 + 4 纯色，各绑定主题+背景） ── */
-  const {
-    preset: studioPreset,
-    setPreset: setStudioPreset,
-    theme: studioTheme,
-    opacity: studioOpacity,
-    setOpacity: setStudioOpacity,
-    rootStyle,
-    bgType,
-    bgSrc,
-    hasBg,
-    canAdjustOpacity,
-    opacityMin,
-    opacityMax,
-    opacityLabel,
-  } = useStudioTheme();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
   /* 移动端 Popover 点击外部自动关闭 */
@@ -329,25 +303,8 @@ export function MarkdownStudio({
 
   return (
     <div
-      data-preset={studioPreset}
-      suppressHydrationWarning
-      className={`studio-root studio-theme-${studioTheme} relative flex h-full flex-col`}
-      style={rootStyle}
+      className="studio-root studio-theme-campus relative flex h-full flex-col"
     >
-      {/* 背景图层（z-0）：根据当前 preset 的 bgType/bgSrc 只显示对应那一张 */}
-      {bgType === "video" && bgSrc ? (
-        <video
-          className="studio-bg-video"
-          src={bgSrc}
-          autoPlay
-          loop
-          muted
-          playsInline
-          aria-hidden
-        />
-      ) : bgType === "image" ? (
-        <div className="studio-bg-layer" aria-hidden />
-      ) : null}
       {/* 面板遮罩层（z-1）：统一保证文字可读 */}
       <div className="studio-surface-mask" aria-hidden />
       {/* 顶栏独立保护（z-2）：14 高度的毛玻璃，避免顶栏文字和背景打架 */}
@@ -360,7 +317,7 @@ export function MarkdownStudio({
         <button
           type="button"
           onClick={() => void handleBack()}
-          className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-primary-foreground bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-[0_0_0_0_var(--primary-foreground,#051612)] transition-all duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 hover:translate-x-[-2px] hover:shadow-[4px_6px_0_0_var(--primary-foreground,#051612)] active:translate-y-0.5 active:translate-x-[1px] active:shadow-[0_0_0_0_var(--primary-foreground,#051612)]"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:px-3.5"
         >
           <CaretLeft className="size-4 transition-transform group-hover:-translate-x-0.5" weight="bold" />
           {backLabel}
@@ -396,18 +353,8 @@ export function MarkdownStudio({
           )}
         </div>
         {/* 桌面端：顶栏中央胶囊 —— 预设套餐组 + 原有 tab 组合 */}
-        <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 md:flex">
-          <StudioPresetToolGroup
-            preset={studioPreset}
-            onPreset={setStudioPreset}
-            opacity={studioOpacity}
-            onOpacity={setStudioOpacity}
-            hasBg={hasBg}
-            canAdjustOpacity={canAdjustOpacity}
-            opacityMin={opacityMin}
-            opacityMax={opacityMax}
-            opacityLabel={opacityLabel}
-          />
+        <div className="hidden shrink-0 items-center gap-2 xl:flex">
+          <PaletteSwitch />
           <div className="flex items-center gap-0.5 rounded-full bg-foreground/[0.04] p-0.5">
             <button
               type="button"
@@ -447,9 +394,10 @@ export function MarkdownStudio({
         </div>
 
         {/* 移动端：顶栏右侧 Sliders Popover 承载主题工具组 */}
-        <div className="relative md:hidden" ref={popoverRef}>
+        <div className="relative xl:hidden" ref={popoverRef}>
           <button
             type="button"
+            aria-label="编辑器设置"
             onClick={() => setPopoverOpen((v) => !v)}
             className="flex shrink-0 items-center gap-1 rounded-lg border border-foreground/10 bg-foreground/[0.04] px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
           >
@@ -457,18 +405,17 @@ export function MarkdownStudio({
           </button>
           {popoverOpen && (
             <div className="absolute right-0 top-12 z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-foreground/12 bg-background/90 p-3 shadow-2xl backdrop-blur-lg">
-              <StudioPresetToolGroup
-                stacked
-                preset={studioPreset}
-                onPreset={setStudioPreset}
-                opacity={studioOpacity}
-                onOpacity={setStudioOpacity}
-                hasBg={hasBg}
-                canAdjustOpacity={canAdjustOpacity}
-                opacityMin={opacityMin}
-                opacityMax={opacityMax}
-                opacityLabel={opacityLabel}
-              />
+              <div className="flex flex-wrap items-center gap-3">
+                <PaletteSwitch />
+                <button type="button" onClick={() => setOutlineOpen((value) => !value)} className="hidden rounded-md border border-border px-3 py-2 text-xs text-foreground lg:inline-flex">目录</button>
+                {aiEnabled && <button type="button" onClick={() => setAiOpen((value) => !value)} className="hidden rounded-md border border-border px-3 py-2 text-xs text-foreground lg:inline-flex">整理</button>}
+                {!readOnly && <>
+                  <button type="button" onClick={() => setMode(mode === "split" ? "focus" : "split")} className="rounded-md border border-border px-3 py-2 text-xs text-foreground">
+                    {mode === "focus" ? "编辑模式" : "专注阅读"}
+                  </button>
+                  <button type="button" onClick={exportMarkdown} className="rounded-md border border-border px-3 py-2 text-xs text-foreground">导出</button>
+                </>}
+              </div>
             </div>
           )}
         </div>
@@ -487,7 +434,7 @@ export function MarkdownStudio({
       </header>
 
       {/* 移动端 Tab 切换（桌面端隐藏） */}
-      <div className="flex shrink-0 border-b border-foreground/8 md:hidden">
+      <div className="flex shrink-0 border-b border-foreground/8 lg:hidden">
         {(
           aiEnabled
             ? [
@@ -526,11 +473,11 @@ export function MarkdownStudio({
                   panelElRefs.current["outline"] = el;
                 }}
                 className={`relative shrink-0 overflow-hidden transition-[width,transform] duration-300 ease-out ${
-                  outlineOpen ? "md:w-56 md:translate-x-0" : "md:w-0 md:-translate-x-6"
-                } ${mobileTab === "outline" ? "flex w-full" : "hidden"} md:flex relative z-10`}
+                  outlineOpen ? "lg:w-56 lg:translate-x-0" : "lg:w-0 lg:-translate-x-6"
+                } ${mobileTab === "outline" ? "flex w-full" : "hidden"} lg:flex relative z-10`}
               >
                 <PanelGrip onPointerDown={(e) => startPanelDrag(e, "outline")} />
-                <div className="flex h-full w-full md:w-56">
+                <div className="flex h-full w-full lg:w-56">
                   <OutlinePanel headings={headings} onNavigate={handleNavigate} />
                 </div>
               </div>
@@ -543,7 +490,7 @@ export function MarkdownStudio({
                 ref={(el) => {
                   panelElRefs.current["editor"] = el;
                 }}
-                className={`relative min-w-0 flex-1 overflow-hidden md:block ${
+                className={`relative min-w-0 flex-1 overflow-hidden lg:block ${
                   mobileTab === "doc" ? "block" : "hidden"
                 } relative z-10`}
               >
@@ -566,7 +513,8 @@ export function MarkdownStudio({
               ref={(el) => {
                 panelElRefs.current["ai"] = el;
               }}
-              className={`relative shrink-0 overflow-hidden ${mobileTab === "ai" ? "flex w-full" : "hidden"} md:flex relative z-10`}
+              data-studio-panel="ai"
+              className={`relative shrink-0 overflow-hidden ${mobileTab === "ai" ? "flex w-full" : "hidden"} lg:flex relative z-10`}
               style={{
                 width: aiOpen ? (aiExpanded ? AI_PANEL_EXPANDED_WIDTH : AI_PANEL_WIDTH) : 0,
                 transform: aiOpen ? "translateX(0)" : "translateX(16px)",
@@ -593,234 +541,6 @@ export function MarkdownStudio({
         })}
       </div>
     </div>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────────────
-   Studio 预设套餐工具组：圆润下拉框，7 套餐 + 透明度
-   stacked: false（桌面）| true（移动 Popover）
-   ──────────────────────────────────────────────────────────────────────── */
-
-interface PresetToolGroupProps {
-  stacked?: boolean;
-  preset: StudioPreset;
-  onPreset: (p: StudioPreset) => void;
-  opacity: number;
-  onOpacity: (n: number) => void;
-  hasBg: boolean;
-  canAdjustOpacity: boolean;
-  opacityMin: number;
-  opacityMax: number;
-  opacityLabel: string;
-}
-
-const PRESET_OPTIONS: {
-  value: StudioPreset;
-  label: string;
-  icon: React.ComponentType<{ className?: string; weight?: IconWeight }>;
-  group: "scene" | "pure";
-}[] = [
-  { value: "dark-rain", label: "雨林", icon: TreeEvergreen, group: "scene" },
-  { value: "light-snow", label: "雪日", icon: Snowflake, group: "scene" },
-  { value: "khaki-cloud", label: "暖云", icon: CloudSun, group: "scene" },
-  { value: "dark-pure", label: "暗色", icon: Moon, group: "pure" },
-  { value: "light-pure", label: "亮色", icon: Sun, group: "pure" },
-  { value: "khaki-pure", label: "卡其", icon: CloudSun, group: "pure" },
-  { value: "matcha-pure", label: "抹茶", icon: Leaf, group: "pure" },
-];
-
-/** 场景组背景图（AccordionGallery 用） */
-const SCENE_GALLERY_ITEMS: GalleryItem[] = [
-  { image: "/rain.webp", label: "雨林", value: "dark-rain" },
-  { image: "/snow.webp", label: "雪日", value: "light-snow" },
-  { image: "/cloud.webp", label: "暖云", value: "khaki-cloud" },
-];
-
-function StudioPresetToolGroup({
-  stacked = false,
-  preset,
-  onPreset,
-  opacity,
-  onOpacity,
-  hasBg,
-  canAdjustOpacity,
-  opacityMin,
-  opacityMax,
-  opacityLabel,
-}: PresetToolGroupProps) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onDocClick(e: MouseEvent) {
-      if (!containerRef.current) return;
-      if (!containerRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
-
-  const currentOption = PRESET_OPTIONS.find((o) => o.value === preset);
-  const CurrentIcon = currentOption?.icon ?? CloudSun;
-
-  const sceneOptions = PRESET_OPTIONS.filter((o) => o.group === "scene");
-  const pureOptions = PRESET_OPTIONS.filter((o) => o.group === "pure");
-
-  const dropdown = (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-[30px] items-center gap-1.5 rounded-full bg-foreground/[0.06] px-3 text-[12px] font-medium leading-none text-foreground transition-all hover:bg-foreground/[0.10]"
-      >
-        <CurrentIcon className="size-3.5" />
-        <span>{currentOption?.label ?? "选择主题"}</span>
-        <CaretDown className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      {open && (
-        <div
-          className={`absolute z-50 w-[400px] rounded-xl border border-foreground/12 bg-background/95 p-2.5 shadow-2xl backdrop-blur-xl ${
-            stacked ? "left-0 top-full mt-2" : "left-0 top-full mt-2"
-          }`}
-        >
-          {/* 场景组：手风琴画廊 */}
-          <div className="mb-1.5 px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
-            场景
-          </div>
-          <AccordionGallery
-            items={SCENE_GALLERY_ITEMS}
-            activeIndex={sceneOptions.findIndex((o) => o.value === preset)}
-            trigger="hover"
-            height={140}
-            expandRatio={0.5}
-            gap={6}
-            radius={10}
-            tilt={5}
-            onSelect={(_i, item) => {
-              onPreset(item.value as StudioPreset);
-              setOpen(false);
-            }}
-          />
-
-          {/* 纯色组 */}
-          <div className="mt-2.5 mb-1.5 px-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
-            纯色
-          </div>
-          <div className="grid grid-cols-4 gap-1.5">
-            {pureOptions.map((o) => {
-              const Icon = o.icon;
-              const active = preset === o.value;
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => {
-                    onPreset(o.value);
-                    setOpen(false);
-                  }}
-                  className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[11px] transition-colors ${
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "text-foreground hover:bg-foreground/[0.06]"
-                  }`}
-                >
-                  <Icon className="size-3 shrink-0" />
-                  <span className="truncate">{o.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  if (stacked) {
-    return (
-      <div className="flex flex-col gap-3">
-        {dropdown}
-
-        {/* 透明度（纯色套餐不显示，固定透明度完全隐藏） */}
-        {hasBg && canAdjustOpacity && (
-          <div className="flex flex-col gap-1.5">
-            <div className="text-[11px] font-medium text-muted-foreground">
-              {opacityLabel}
-            </div>
-            <StudioOpacityRange
-              value={opacity}
-              onChange={onOpacity}
-              min={opacityMin}
-              max={opacityMax}
-              label={opacityLabel}
-            />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // 桌面端：下拉框 + 透明度
-  return (
-    <div className="flex items-center gap-2">
-      {dropdown}
-
-      {/* 透明度（纯色/固定透明度套餐不显示） */}
-      {hasBg && canAdjustOpacity && (
-        <StudioOpacityRange
-          value={opacity}
-          onChange={onOpacity}
-          min={opacityMin}
-          max={opacityMax}
-          label={opacityLabel}
-        />
-      )}
-    </div>
-  );
-}
-
-/**
- * 透明度滑条：通过 style["--val"] 把当前值喂给 CSS 的渐变分段
- * 语义：opacity% = 面板透出背景的比例（100=全透）
- * 视觉上从 0% 到 100% 填充，实际值范围由 min/max 决定
- */
-function StudioOpacityRange({
-  value,
-  onChange,
-  min = 0,
-  max = 100,
-  label = "透明度",
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  min?: number;
-  max?: number;
-  label?: string;
-}) {
-  // 视觉填充：将 [min,max] 映射到 [0%,100%]
-  const fillPercent = max > min ? ((value - min) / (max - min)) * 100 : 0;
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={1}
-            value={value}
-            onChange={(e) => onChange(Number(e.target.value))}
-            className="studio-opacity-range"
-            style={{ "--val": `${fillPercent}%` } as React.CSSProperties}
-            aria-label={label}
-          />
-        }
-      />
-      <TooltipContent side="top" className="text-xs font-medium">
-        {label}
-      </TooltipContent>
-    </Tooltip>
   );
 }
 
