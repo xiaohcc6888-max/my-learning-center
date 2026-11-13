@@ -17,7 +17,7 @@ export default async function DashboardLayout({
     <div className="scenic-shell relative flex min-h-[100dvh] flex-col">
       <LearningBackdrop />
         <TopNav user={user} />
-        <main className="relative z-10 flex flex-1 flex-col px-0 py-0">
+        <main className="relative flex flex-1 flex-col px-0 py-0">
           {children}
         </main>
       <DailyAgentCheck />

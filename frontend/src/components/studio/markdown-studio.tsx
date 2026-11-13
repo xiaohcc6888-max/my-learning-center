@@ -133,20 +133,28 @@ export function MarkdownStudio({
   const dirtyRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   const onSaveRef = useRef(onSave);
+  const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   useEffect(() => {
     onSaveRef.current = onSave;
   });
 
-  const doSave = useCallback(async () => {
-    dirtyRef.current = false;
+  const doSave = useCallback(() => {
+    const snapshot = contentRef.current;
     setSaveState("saving");
-    try {
-      await onSaveRef.current(contentRef.current);
-      setSaveState(dirtyRef.current ? "dirty" : "saved");
-    } catch {
-      dirtyRef.current = true;
-      setSaveState("error");
-    }
+    const save = async () => {
+      try {
+        await onSaveRef.current(snapshot);
+        dirtyRef.current = contentRef.current !== snapshot;
+        setSaveState(dirtyRef.current ? "dirty" : "saved");
+        return true;
+      } catch {
+        dirtyRef.current = true;
+        setSaveState("error");
+        return false;
+      }
+    };
+    saveQueueRef.current = saveQueueRef.current.then(save, save);
+    return saveQueueRef.current;
   }, []);
 
   const handleChange = useCallback(
@@ -167,7 +175,7 @@ export function MarkdownStudio({
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (dirtyRef.current) {
-        void onSaveRef.current(contentRef.current).catch(() => {});
+        void saveQueueRef.current.then(() => onSaveRef.current(contentRef.current)).catch(() => {});
       }
     };
   }, []);
@@ -206,7 +214,10 @@ export function MarkdownStudio({
   // 返回：有未保存改动 → 直接保存后离开；后台动作不阻塞跳转。
   const handleBack = useCallback(async () => {
     const changed = contentRef.current !== document.content;
-    if (changed && dirtyRef.current) await doSave();
+    if (changed) {
+      const saved = dirtyRef.current ? await doSave() : await saveQueueRef.current;
+      if (!saved) return;
+    }
     if (changed && onExit) {
       void onExit().catch(() => {});
     }

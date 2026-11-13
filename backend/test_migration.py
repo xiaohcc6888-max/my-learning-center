@@ -61,6 +61,14 @@ class MigrationTests(unittest.TestCase):
         task=next(t for t in tasks if t['title']=='理解极限')
         self.assertEqual(self.a.patch(f'/api/plans/{key}/tasks',json={'taskId':task['id'],'status':'done'}).status_code,200)
         self.assertEqual(self.a.get('/api/plans').json()['plans'][0]['completedTasks'],2)
+        document=self.a.get('/api/plans/'+key).json()['document']
+        self.assertIn('- [x] 理解极限',document)
+        self.assertEqual(self.a.patch('/api/plans/'+key,json={'document':document+'\n## 学习笔记\n追加笔记\n'}).status_code,200)
+        self.assertEqual(self.a.get('/api/plans').json()['plans'][0]['completedTasks'],2)
+        self.assertEqual(self.a.patch(f'/api/plans/{key}/tasks',json={'taskId':task['id'],'title':'理解连续性','status':'pending'}).status_code,200)
+        document=self.a.get('/api/plans/'+key).json()['document']
+        self.assertIn('- [ ] 理解连续性',document)
+        self.assertFalse(self.a.get(f'/api/plans/{key}/tasks').json()['stale'])
         self.assertEqual(self.b.patch('/api/plans/'+key,json={'name':'wrong'}).status_code,404)
         self.assertEqual(self.a.delete('/api/plans/'+key).status_code,200)
 

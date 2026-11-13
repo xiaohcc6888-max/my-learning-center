@@ -122,11 +122,7 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
       }
 
       const sourceName = `${doc.title}.md`;
-      // 已加入过则先删除旧分片（替换语义，避免重复 chunk 污染检索）
-      await fetch(`/api/knowledge/documents/${encodeURIComponent(sourceName)}`, {
-        method: "DELETE",
-      }).catch(() => {});
-
+      // Index replacement must be atomic on the backend. A failed upload must keep old chunks.
       const form = new FormData();
       form.append(
         "file",

@@ -319,13 +319,28 @@ def synchronize_tasks(key:str,auth=Depends(current),session=Depends(db)):
 
 @app.patch("/api/plans/{key}/tasks")
 def update_task(key:str,data:dict,auth=Depends(current),session=Depends(db)):
-    uid=auth["user"]["id"];owned(session,"Plan",key,uid);task=owned(session,"PlanTask",str(data.get("taskId","")),uid)
+    uid=auth["user"]["id"];plan=owned(session,"Plan",key,uid);task=owned(session,"PlanTask",str(data.get("taskId","")),uid)
     if task["planId"]!=key:raise HTTPException(404,"任务不存在")
     values={k:v for k,v in data.items() if k in ("status","title","dayNumber")}
     if "status" in values:
         if values["status"] not in ("pending","in_progress","done","skipped"):raise HTTPException(400,"任务状态不正确")
         values["completedAt"]=now() if values["status"]=="done" else None
-    result=change(session,"PlanTask",task["id"],values);session.commit();cache.invalidate(uid);return wire(result)
+    if "title" in values and (not isinstance(values["title"],str) or not values["title"].strip() or "\n" in values["title"] or "\r" in values["title"]):raise HTTPException(400,"任务标题格式不正确")
+    result=change(session,"PlanTask",task["id"],values)
+    # The task drawer and Markdown editor share one checklist. Persist both directions.
+    active=False;lines=[];normalize=lambda text:re.sub(r"\s+"," ",text.strip().lower())
+    for line in (plan.get("document") or "").splitlines(keepends=True):
+        if re.match(r"^#{1,6}\s*(任务安排|任务清单)\s*$",line.strip()):active=True
+        elif active and re.match(r"^#{1,6}\s+",line.strip()):active=False
+        match=re.match(r"^(\s*[-*+]\s+\[)[ xX](\]\s+)(.*?)(\r?\n|$)",line)
+        if active and match and normalize(match[3])==normalize(task["title"]):
+            line=match[1]+("x" if result["status"]=="done" else " ")+match[2]+result["title"]+match[4]
+        lines.append(line)
+    document="".join(lines)
+    if document!=(plan.get("document") or ""):
+        plan=change(session,"Plan",key,{"document":document})
+        change(session,"Plan",key,{"tasksSourceHash":plan_hash(plan)})
+    session.commit();cache.invalidate(uid);return wire(result)
 
 
 @app.get("/api/todos")

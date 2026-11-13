@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
 import { MarkdownStudio } from "@/components/studio/markdown-studio";
 
 interface StudioClientProps {
@@ -13,10 +14,21 @@ interface StudioClientProps {
 
 export function StudioClient({
   planId,
-  title,
+  title: initialTitle,
   initialContent,
   autoFocusAi = false,
 }: StudioClientProps) {
+  const [title, setTitle] = useState(initialTitle);
+  const handleRename = useCallback(async (name: string) => {
+    const response = await fetch(`/api/plans/${planId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) throw new Error("重命名失败");
+    setTitle(name);
+    toast.success("已重命名");
+  }, [planId]);
   const handleSave = useCallback(
     async (content: string) => {
       const res = await fetch(`/api/plans/${planId}`, {
@@ -35,6 +47,7 @@ export function StudioClient({
       <MarkdownStudio
         document={{ id: planId, title, content: initialContent }}
         onSave={handleSave}
+        onRename={handleRename}
         backHref="/plans"
         backLabel="返回计划列表"
         autoFocusAi={autoFocusAi}

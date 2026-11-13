@@ -141,11 +141,12 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
     if (!plan || !editName.trim()) return;
     setSaving(true);
     try {
-      await fetch(`/api/plans/${plan.id}`, {
+      const response = await fetch(`/api/plans/${plan.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editName.trim() }),
       });
+      if (!response.ok) throw new Error("保存失败");
       toast.success("计划已更新");
       onPlanNameChange?.(editName.trim());
       setEditing(false);
