@@ -20,12 +20,14 @@ export function DailyAgentCheck() {
       return; // 今天已经触发过了
     }
 
-    // 后台触发（fire-and-forget）
+    // 后台触发（fire-and-forget）；接口当前未启用自动执行器，收到 200 即记当日已检查避免重复请求
     fetch("/api/agent/cron/daily")
-      .then((res) => res.json())
+      .then((res) => {
+        if (res.ok) window.localStorage.setItem(lastCheckKey, "1");
+        return res.json();
+      })
       .then((data) => {
-        if (data.success) {
-          window.localStorage.setItem(lastCheckKey, "1");
+        if (data?.success) {
           console.log("[DailyAgent] 今日自动分析完成");
         }
       })

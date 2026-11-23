@@ -17,7 +17,7 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
           "backdrop-blur-xl",
           isUser
             ? "rounded-br-md border-primary/40 bg-primary text-primary-foreground shadow-[0_2px_12px_color-mix(in_oklab,var(--color-primary)_25%,transparent)]"
-            : "rounded-bl-md border-white/10 bg-foreground/[0.06] text-foreground"
+            : "rounded-bl-md border-border bg-[var(--surface-elevated)]/90 text-foreground"
         )}
       >
         {/* 使用 Markdown 渲染器替代纯文本 */}
@@ -26,12 +26,12 @@ export function MessageBubble({ message }: { message: ChatMessage }) {
         ) : message.content ? (
           <MarkdownRenderer content={message.content} />
         ) : (
-          <span className="flex items-center gap-1.5 opacity-70">
+          <span className="flex items-center gap-1.5 opacity-80">
             <span className="inline-block size-1.5 animate-pulse rounded-full bg-current" />
             思考中…
           </span>
         )}
-        <p className={cn("mt-1 text-[10px] opacity-55")}>
+        <p className={cn("mt-1.5 text-[11px] opacity-65 tabular-nums")}>
           {format(message.createdAt, "HH:mm")}
         </p>
       </div>

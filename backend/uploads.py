@@ -1,57 +1,22 @@
-import io
-import os
-import re
-import secrets
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
-from PIL import Image, UnidentifiedImageError
 
 from main import cache, current, db, change
 from schedule_parser import parse_text
 
 router=APIRouter()
-DATA=Path(os.getenv("DATA_DIR",Path(__file__).parent/".data")).resolve()
-Image.MAX_IMAGE_PIXELS=25000000
 
 
 @router.patch("/api/user/avatar")
 def avatar(data:dict,auth=Depends(current),session=Depends(db)):
     uid=auth["user"]["id"];value=str(data.get("avatar") or "")
-    if value not in {str(i) for i in range(1,17)}|{"ai"} and not re.fullmatch(r"/api/user/avatar/file/"+re.escape(uid)+r"/[a-f0-9]+\.png",value):raise HTTPException(400,"头像无效")
+    if value not in {"3","13","14","15","17","ai"}:raise HTTPException(400,"头像无效")
     change(session,"User",uid,{"image":value});session.commit();return {"ok":True}
-
-
-@router.post("/api/user/avatar/upload")
-async def upload_avatar(request:Request,auth=Depends(current),session=Depends(db)):
-    uid=auth["user"]["id"]
-    if not cache.rate_allowed("avatar:"+uid,3,60):raise HTTPException(429,"上传过于频繁，请稍后重试")
-    form=await request.form();file=form.get("file")
-    if not file:raise HTTPException(400,"请选择图片")
-    raw=await file.read(5*1024*1024+1)
-    if len(raw)>5*1024*1024:raise HTTPException(413,"头像不能超过5MB")
-    def store():
-        try:
-            with Image.open(io.BytesIO(raw)) as image:
-                image.load();image.thumbnail((512,512));image=image.convert("RGBA")
-                folder=DATA/"avatars"/uid;folder.mkdir(parents=True,exist_ok=True)
-                name=secrets.token_hex(16)+".png";image.save(folder/name,format="PNG")
-        except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError):raise HTTPException(400,"图片无法读取，请换一张图片")
-        return f"/api/user/avatar/file/{uid}/{name}"
-    url=await run_in_threadpool(store);change(session,"User",uid,{"image":url});session.commit();return {"ok":True,"publicUrl":url}
-
-
-@router.get("/api/user/avatar/file/{uid}/{name}")
-def avatar_file(uid:str,name:str,auth=Depends(current)):
-    if auth["user"]["id"]!=uid or not re.fullmatch(r"[a-f0-9]+\.(png|jpg|jpeg|gif|webp)",name):raise HTTPException(404,"头像不存在")
-    path=DATA/"avatars"/uid/name
-    if not path.is_file():raise HTTPException(404,"头像不存在")
-    return FileResponse(path)
 
 
 def extract(raw,extension):

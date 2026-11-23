@@ -1,7 +1,22 @@
-<view class="page">
-  <text class="eyebrow">PERSONAL LEARNING SPACE</text>
+<template name="paper">
+  <view class="sheet sheet-{{id}} {{turning ? 'sheet-turning' : ''}}">
+    <image class="plate" src="/assets/atlas/{{id}}.png" mode="aspectFit" />
+    <view class="crease"></view>
+  </view>
+</template>
+<view class="page atlas-home">
+  <view class="paper-stage" aria-hidden="true">
+    <template is="paper" data="{{id: sheet.id, turning: false}}" />
+    <template wx:if="{{previous}}" is="paper" data="{{id: previous.id, turning: true}}" />
+  </view>
+  <view class="atlas-header">
+    <text class="atlas-subject">{{sheet.label}}</text>
+    <button class="bookmark" bindtap="turnPage" aria-label="翻到下一张背景书页" hover-class="bookmark-pressed">
+      <text class="ribbon">翻页</text>
+    </button>
+  </view>
   <text class="title">今天也按自己的节奏学习</text>
-  <text class="subtitle">课程表、计划和阅读材料集中在这里，不需要登录，也没有在线 AI 依赖。</text>
+  <text class="subtitle">查看今天的课程、计划和阅读材料。</text>
 
   <view class="card">
     <view class="row"><text class="section-title">今日概览</text><text class="muted small">{{date}}</text></view>

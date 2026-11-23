@@ -149,9 +149,12 @@ def period_token(text: str) -> tuple[int, int | None] | None:
 
 
 def inline_period_range(text: str) -> tuple[int, int] | None:
-    match = re.search(r"\(?(\d{1,2})\s*-\s*(\d{1,2})\s*节\)?", normalise_text(text))
+    norm = normalise_text(text)
+    match = re.search(r"\(?(\d{1,2})\s*-\s*(\d{1,2})\s*节\)?", norm)
     if not match:
-        match = re.search(r"\(?第?\s*(\d{1,2})\s*节\)?", normalise_text(text))
+        match = re.search(r"[（(]\s*(\d{1,2})\s*-\s*(\d{1,2})\s*[）)]\s*(?:第?\s*\d|.*周)", norm)
+    if not match:
+        match = re.search(r"\(?第?\s*(\d{1,2})\s*节\)?", norm)
         if not match:
             return None
         start = int(match.group(1))
@@ -260,7 +263,7 @@ def find_table_weekday_headers(boxes: list[Box], height: int) -> list[Box]:
 
 def find_table_period_rows(boxes: list[Box], width: int) -> list[Box]:
     """左侧节次列的 1..12 数字。"""
-    rows: list[Box] = []
+    rows: list[tuple[int, Box]] = []
     for box in boxes:
         if box.left > width * 0.16:
             continue
@@ -275,20 +278,24 @@ def find_table_period_rows(boxes: list[Box], width: int) -> list[Box]:
             continue
         if "节" in text and len(text) > 3:
             continue
-        rows.append(box)
-    rows.sort(key=lambda item: item.center_y)
-    unique: list[Box] = []
-    for box in rows:
-        if not unique or abs(box.center_y - unique[-1].center_y) > 22:
-            unique.append(box)
-    return unique
+        rows.append((parsed[0], box))
+    rows.sort(key=lambda item: item[1].center_y)
+    unique: list[tuple[int, Box]] = []
+    for num, box in rows:
+        if unique and (num == unique[-1][0] or abs(box.center_y - unique[-1][1].center_y) <= 4):
+            continue
+        unique.append((num, box))
+    return [box for _, box in unique]
 
 
 def is_table_layout(boxes: list[Box], width: int, height: int) -> bool:
     headers = find_table_weekday_headers(boxes, height)
     if len(headers) < 3:
         return False
-    return len(find_table_period_rows(boxes, width)) >= 3
+    if len(find_table_period_rows(boxes, width)) >= 2:
+        return True
+    header_bottom = max(box.bottom for box in headers)
+    return any(inline_period_range(box.text) for box in boxes if box.bottom > header_bottom)
 
 
 def column_bounds(headers: list[Box], width: int, period_col_right: float) -> list[tuple[float, float]]:
@@ -379,10 +386,39 @@ def join_cluster_text(cluster: list[Box]) -> list[str]:
     return repaired
 
 
+def is_class_roster_fragment(text: str) -> bool:
+    t = normalise_text(text).strip()
+    if not t:
+        return False
+    if re.search(r"教学班|学班组成|班组成|连组成|维成.*?\d|经亨颐|预防医学|防医学", t):
+        return True
+    if re.search(r"(?:数科|数料|护理|历史)\s*\d{2,3}", t):
+        return True
+    if re.search(r"[)）]\s*\d{2,3}", t):
+        return True
+    if re.search(r"[;；]\s*(?:[\u4e00-\u9fff]{1,6}\s*)?\d{2,3}", t):
+        return True
+    if re.search(r"[\u4e00-\u9fff]{1,6}\d{3}(?:$|[;；,，\s\u4e00-\u9fff])", t):
+        return True
+    if re.match(r"^[)）(（;；,，.\s]*\d{2,3}[;；,，.\s]*[\u4e00-\u9fff]", t):
+        return True
+    if re.fullmatch(r"[)）(（;；,，.\s\d]{1,6}", t):
+        return True
+    if re.search(r"[（(]\s*数学\s*$", t):
+        return True
+    return False
+
+
 def looks_like_detail_fragment(text: str) -> bool:
-    if is_detail_text(text):
+    if is_detail_text(text) or is_class_roster_fragment(text):
+        return True
+    if re.search(r"(?:校区|场地|教师|教学班|学班|号楼)\s*[:：]?", text):
         return True
     if re.search(r"(?:校区|场地|教师|周|号楼|楼)\s*[:：]", text) and len(text) < 100:
+        return True
+    if re.match(r"^[\u4e00-\u9fff]{1,2}\s*/\s*(?:教学班|学班|班组成|组成|场地|教师|校区)", text):
+        return True
+    if re.match(r"^前/场地", text) or re.match(r"^\d{2,4}/(?:教师|教学班|校区|场地)", text):
         return True
     if re.match(r"^[地师组成班级学教场地周校]+[:：]", text):
         return True
@@ -392,7 +428,7 @@ def looks_like_detail_fragment(text: str) -> bool:
     if re.search(r"[（(]\s*\d+\s*-\s*\d+\s*节\s*[）)]", text) and re.search(r"周", text):
         return True
     # 以节次标记开头且后面还有周次/校区等
-    if re.match(r"^[（(]?\d+\s*-\s*\d+\s*节[）)]?", text) and re.search(r"周|校区|教师|场地", text):
+    if re.match(r"^[（(]?\s*\d{1,2}(?:\s*-\s*\d{1,2})?\s*节[）)]?", text) and re.search(r"周|校区|教师|场地|/", text):
         return True
     return False
 
@@ -406,7 +442,7 @@ def clean_table_course_title(value: str) -> str:
     text = re.sub(r"(?:周数|校区|课程地点|课地点|场地|教师|教学班组成|学班组成|班组成|班级|组成)\s*[:：].*$", "", text).strip()
     # 开头连续班级代码
     for _ in range(6):
-        stripped = re.sub(r"^(?:数科|护理|历史|预防医学|经亨颐|科)\d{3}\s*[;；,，]?\s*", "", text)
+        stripped = re.sub(r"^(?:数科|护理|历史|预防医学|防医学|经亨颐|科)\d{2,3}\s*[;；,，]?\s*", "", text)
         if stripped == text:
             break
         text = stripped
@@ -415,16 +451,20 @@ def clean_table_course_title(value: str) -> str:
 
 
 def looks_like_course_title(text: str) -> bool:
-    if not text or looks_like_detail_fragment(text):
+    if not text or looks_like_detail_fragment(text) or is_class_roster_fragment(text):
         return False
     # 详情残留：即使没有冒号也不能当课名
-    if re.search(r"校区|教师|场地|教学班|学班|号楼|周数|教学班组成", text):
+    if re.search(r"校区|教师|场地|教学班|学班|号楼|周数|教学班组成|经亨颐|预防医学|防医学", text):
+        return False
+    if "/" in text or ";" in text or "；" in text:
+        return False
+    if re.search(r"\d{3}", text):
+        return False
+    if re.match(r"^[)）(（;；,，.\s]*\d", text):
         return False
     if re.search(r"(?:^|[^一-龥])(?:节|周)+(?:周|节|校|场|教)", text) and "课" not in text:
         return False
     if len(text) < 2 or len(text) > 30:
-        return False
-    if re.match(r"^\d", text):
         return False
     if re.fullmatch(r"[\d:\-\s节周,]+", text):
         return False
@@ -439,8 +479,10 @@ def join_detail_parts(parts: list[str]) -> str:
         return ""
     detail = parts[0]
     for part in parts[1:]:
+        if not part:
+            continue
         prev, cur = detail[-1], part[0]
-        if not prev.isascii() or not cur.isascii():
+        if not prev.isascii() or not cur.isascii() or prev in "([/{:" or cur in ")]}/:":
             detail += part
         else:
             detail += " " + part
@@ -449,26 +491,51 @@ def join_detail_parts(parts: list[str]) -> str:
     return detail
 
 
+def _merge_row_boxes(row: Row) -> str:
+    parts = [box.text for box in sorted(row.boxes, key=lambda item: item.left)]
+    merged = ""
+    for part in parts:
+        if not part:
+            continue
+        if not merged:
+            merged = part
+            continue
+        prev, cur = merged[-1], part[0]
+        if not prev.isascii() or not cur.isascii() or prev in "([/{: " or cur in ")]}/:":
+            merged += part
+        else:
+            merged += " " + part
+    return normalise_text(merged).strip()
+
+
 def rebuild_table_schedule_text(boxes: list[Box], width: int, height: int) -> str:
     headers = find_table_weekday_headers(boxes, height)
-    period_rows = find_table_period_rows(boxes, width)
-    if not headers or not period_rows:
+    if not headers:
         return ""
+    period_rows = find_table_period_rows(boxes, width)
+    period_anchors: list[tuple[int, float]] = []
+    for box in period_rows:
+        parsed = period_token(box.text)
+        if parsed:
+            period_anchors.append((parsed[0], box.center_y))
+    period_anchors.sort(key=lambda item: item[1])
 
-    centers = period_centers(period_rows)
-    bands = row_bands_from_centers(centers, height)
-    period_col_right = max(box.right for box in period_rows) + 8
+    if period_rows:
+        period_col_right = max(box.right for box in period_rows) + 8
+    else:
+        period_label = next((b for b in boxes if b.left < width * 0.2 and "节次" in b.text), None)
+        period_col_right = (period_label.right + 8) if period_label else max(0.0, headers[0].left - 6)
+
     cols = column_bounds(headers, width, period_col_right)
     weekdays = [weekday_from_text(h.text) or (i + 1) for i, h in enumerate(headers)]
-    n_rows, n_cols = len(bands), len(cols)
+    n_cols = len(cols)
 
     header_bottom = max(box.bottom for box in headers)
-    # 表格内容不应超过最后一个节次行太多（过滤页脚图例）
-    table_bottom = max(box.bottom for box in period_rows) + 120
+    if period_rows and (len(period_anchors) >= 6 or max(p for p, _ in period_anchors) >= 10):
+        table_bottom = max(box.bottom for box in period_rows) + max(80.0, height * 0.08)
+    else:
+        table_bottom = height * 0.94
     used_ids = {id(box) for box in headers} | {id(box) for box in period_rows}
-
-    # cells[r][c] = boxes
-    cells: list[list[list[Box]]] = [[[] for _ in range(n_cols)] for _ in range(n_rows)]
 
     def nearest_col(box: Box) -> int:
         for j, (left, right) in enumerate(cols):
@@ -476,6 +543,7 @@ def rebuild_table_schedule_text(boxes: list[Box], width: int, height: int) -> st
                 return j
         return min(range(n_cols), key=lambda j: abs(box.center_x - headers[j].center_x))
 
+    col_buckets: list[list[Box]] = [[] for _ in range(n_cols)]
     for box in boxes:
         if id(box) in used_ids or is_junk_ui_text(box.text):
             continue
@@ -486,147 +554,106 @@ def rebuild_table_schedule_text(boxes: list[Box], width: int, height: int) -> st
         if box.right < period_col_right - 4 and not is_detail_text(box.text):
             if period_token(box.text.replace(" ", "")) is None and len(box.text) <= 2:
                 continue
-        r = assign_row_index(box, bands)
-        if r is None:
-            continue
-        cells[r][nearest_col(box)].append(box)
+        col_buckets[nearest_col(box)].append(box)
 
     output: list[str] = []
     for col, day in enumerate(weekdays):
-        used = [False] * n_rows
+        col_boxes = col_buckets[col]
+        if not col_boxes:
+            continue
+
+        heights = sorted(max(1.0, box.bottom - box.top) for box in col_boxes)
+        median_h = heights[len(heights) // 2]
+        y_tol = max(3.0, min(18.0, median_h * 0.45))
+
+        visual_rows = group_rows(col_boxes, y_tol=y_tol)
+        merged_rows: list[tuple[float, float, str]] = []
+        for row in visual_rows:
+            line = _merge_row_boxes(row)
+            if not line:
+                continue
+            row_top = min(b.top for b in row.boxes)
+            row_bottom = max(b.bottom for b in row.boxes)
+            merged_rows.append((row_top, row_bottom, line))
+
         entries: list[tuple[int, int, str, str]] = []
+        current: dict | None = None
 
-        for r in range(n_rows):
-            if used[r]:
-                continue
-            cluster = list(cells[r][col])
-            if not cluster:
-                continue
-
-            lines = join_cluster_text(cluster)
-            title = ""
-            detail_parts: list[str] = []
-            period_range: tuple[int, int] | None = None
-            for line in lines:
-                found = inline_period_range(line)
-                if found:
-                    period_range = found
-                if looks_like_detail_fragment(line) or re.search(r"\d+\s*-\s*\d+\s*周", line) or "/校区" in line or "周数" in line:
-                    detail_parts.append(line)
-                elif not title:
-                    candidate = clean_table_course_title(line)
-                    if looks_like_course_title(candidate):
-                        title = candidate
-                    elif looks_like_course_title(normalise_text(line)):
-                        title = clean_table_course_title(line) or line
-                    else:
-                        detail_parts.append(line)
-                else:
-                    detail_parts.append(line)
-
-            if not title:
-                for line in lines:
-                    if looks_like_detail_fragment(line) or re.search(r"校区|教师|场地|教学班|号楼", line):
-                        continue
-                    candidate = clean_table_course_title(line)
-                    if looks_like_course_title(candidate):
-                        title = candidate
-                        break
-            if not title:
-                # 本行只有碎片，尝试并入上方未用完的课程（不新建）
-                used[r] = True
-                continue
-
-            # 节次标签：优先单元格内 (N-M节)
-            if period_range:
-                start, end = period_range
-                start = max(1, start)
-                end = min(n_rows, end)
+        def flush_current():
+            nonlocal current
+            if not current or not current["title"]:
+                current = None
+                return
+            pr = current["period_range"]
+            if pr:
+                start = max(1, min(12, pr[0]))
+                end = max(start, min(12, pr[1]))
             else:
-                start = end = r + 1
+                overlapping = [
+                    p
+                    for p, cy in period_anchors
+                    if current["top"] - median_h <= cy <= current["bottom"] + median_h
+                ]
+                if overlapping:
+                    start, end = overlapping[0], overlapping[-1]
+                elif period_anchors:
+                    mid = (current["top"] + current["bottom"]) / 2
+                    nearest_p = min(period_anchors, key=lambda item: abs(item[1] - mid))[0]
+                    start = end = nearest_p
+                else:
+                    start = end = 1
+            entries.append((start, end, current["title"], join_detail_parts(current["detail_parts"])))
+            current = None
 
-            used[r] = True
+        for row_top, row_bottom, line in merged_rows:
+            found_period = inline_period_range(line)
+            is_detail = (
+                looks_like_detail_fragment(line)
+                or bool(re.search(r"\d+\s*-\s*\d+\s*周", line))
+                or "/校区" in line
+                or "周数" in line
+                or is_class_roster_fragment(line)
+            )
+            candidate = clean_table_course_title(line)
+            is_title = (not is_detail) and looks_like_course_title(candidate)
 
-            # 仅向下合并「空行 / 纯详情续行」，绝不吞掉下一门有标题的课
-            look = r + 1
-            limit = end if period_range else n_rows
-            while look < n_rows and look < limit and not used[look]:
-                nxt = cells[look][col]
-                if not nxt:
-                    used[look] = True
-                    look += 1
-                    continue
-                nxt_lines = join_cluster_text(nxt)
-                if not nxt_lines:
-                    used[look] = True
-                    look += 1
-                    continue
-                nxt_first = nxt_lines[0]
-                nxt_title = clean_table_course_title(nxt_first)
-                next_has_period = any(inline_period_range(ln) for ln in nxt_lines)
-                has_title_line = any(
-                    looks_like_course_title(clean_table_course_title(ln))
-                    for ln in nxt_lines
-                )
+            if is_title and not found_period:
+                if (
+                    current is not None
+                    and not current["detail_parts"]
+                    and current["period_range"] is None
+                    and row_top - current["bottom"] <= max(6.0, median_h * 0.75)
+                    and candidate != current["title"]
+                    and len(current["title"]) + len(candidate) <= 24
+                ):
+                    current["title"] += candidate
+                    current["bottom"] = max(current["bottom"], row_bottom)
+                else:
+                    flush_current()
+                    current = {
+                        "title": candidate,
+                        "detail_parts": [],
+                        "period_range": None,
+                        "top": row_top,
+                        "bottom": row_bottom,
+                    }
+            elif found_period and not is_detail and looks_like_course_title(candidate):
+                flush_current()
+                current = {
+                    "title": candidate,
+                    "detail_parts": [line],
+                    "period_range": found_period,
+                    "top": row_top,
+                    "bottom": row_bottom,
+                }
+            elif current is not None:
+                if found_period and current["period_range"] is None:
+                    current["period_range"] = found_period
+                if line and line != current["title"] and line not in current["detail_parts"]:
+                    current["detail_parts"].append(line)
+                current["bottom"] = max(current["bottom"], row_bottom)
 
-                # 下一行是「另一场次」（自带节次+课名）→ 完全不吞
-                if next_has_period and has_title_line:
-                    break
-
-                # 下一行有不同课名 → 完全不吞
-                has_other_course = any(
-                    clean_table_course_title(ln)
-                    and clean_table_course_title(ln) != title
-                    and looks_like_course_title(clean_table_course_title(ln))
-                    and not looks_like_detail_fragment(ln)
-                    for ln in nxt_lines
-                )
-                if has_other_course:
-                    break
-
-                same_name = nxt_title == title and not next_has_period
-                if looks_like_detail_fragment(nxt_first) or same_name:
-                    for ln in nxt_lines:
-                        found = inline_period_range(ln)
-                        if found and not period_range:
-                            period_range = found
-                            start, end = found
-                            start = max(1, start)
-                            end = min(n_rows, end)
-                            limit = end
-                        if ln and ln != title and ln not in detail_parts:
-                            detail_parts.append(ln)
-                    used[look] = True
-                    look += 1
-                    if not period_range:
-                        end = look
-                    continue
-                break
-
-            # 无显式节次时，用实际占用行作为节次
-            if not period_range:
-                start = r + 1
-                end = max(r + 1, look)
-
-            entries.append((start, end, title, join_detail_parts(detail_parts)))
-
-        # 兜底扫描：补上主流程因行带切分漏掉的课
-        col_boxes_flat = [b for row_cells in cells for b in row_cells[col]]
-        existing = {(s, e, t) for s, e, t, _ in entries}
-        for start, end, title, detail in fallback_scan_column_courses(col_boxes_flat):
-            key = (start, end, title)
-            if key in existing:
-                continue
-            # 与已有课时间段重叠且同名 → 跳过
-            skip = False
-            for s, e, t, _ in entries:
-                if t == title and not (end < s or start > e):
-                    skip = True
-                    break
-            if skip:
-                continue
-            entries.append((start, end, title, detail))
-            existing.add(key)
+        flush_current()
 
         if not entries:
             continue

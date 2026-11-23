@@ -7,6 +7,7 @@ import remarkMath from "remark-math";
 import remarkFootnotes from "remark-footnotes";
 import remarkDeflist from "remark-deflist";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize, { defaultSchema, type Options as SanitizeOptions } from "rehype-sanitize";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import { CheckSquare, Square } from "@phosphor-icons/react";
@@ -15,6 +16,13 @@ import type { Pluggable } from "unified";
 interface Props {
   content: string;
 }
+
+// Raw HTML remains supported for notes, but it is untrusted input. Strip
+// scripts, iframes, event handlers and unsafe URLs before rendering.
+const sanitizeSchema: SanitizeOptions = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames ?? []), "mark", "u"],
+};
 
 /**
  * 完整 Markdown 渲染器（适用于阅读面板和 AI 回答）
@@ -59,6 +67,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({ content }: Prop
         // 先解析原生 HTML，再让 KaTeX 接管 math 节点，避免两者互相覆盖。
         rehypePlugins={[
           rehypeRaw,
+          [rehypeSanitize, sanitizeSchema],
           [rehypeKatex, { throwOnError: false }],
           rehypeHighlight,
         ]}

@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useRef } from "react";
+import { useScene } from "@/context/scene-context";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { ContactShadows, OrbitControls } from "@react-three/drei";
 import { MathUtils, type Group } from "three";
@@ -24,7 +25,6 @@ type Tile = {
   unlockOrder: number;
 };
 
-type SceneType = "rain" | "snow" | "cloud";
 
 // ── 场景调色板接口（新增 sceneLight 双场色 + villageTop 收归） ──
 interface ScenePalette {
@@ -162,12 +162,6 @@ function paletteForScene(scene: string | null | undefined): ScenePalette {
   if (scene === "cloud") return PALETTE_CLOUD;
   return PALETTE_RAIN;
 }
-function readSceneFromDOM(): SceneType {
-  if (typeof document === "undefined") return "rain";
-  const v = document.documentElement.dataset.scene as SceneType | undefined;
-  return v === "snow" || v === "cloud" ? v : "rain";
-}
-
 // ── 生成所有 tile ──
 const allTilesRaw: Array<{ x: number; z: number }> = [];
 for (let z = GRID_Z.min; z <= GRID_Z.max; z++) {
@@ -731,23 +725,8 @@ export function LearningIsland({
 }: LearningIslandProps) {
   const unlockedCount = Math.min(totalTiles, INITIAL_TILES + totalCheckins * TILES_PER_CHECKIN);
 
-  // ── 场景 → PALETTE：自动跟随 html[data-scene] 切换 ──
-  const [palette, setPalette] = useState<ScenePalette>(() => paletteForScene(readSceneFromDOM()));
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    // 初始状态
-    setPalette(paletteForScene(document.documentElement.dataset.scene));
-    // 监听场景切换（用户在 selector 点雨林/雪景）
-    const observer = new MutationObserver(() => {
-      setPalette(paletteForScene(document.documentElement.dataset.scene));
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-scene"],
-    });
-    return () => observer.disconnect();
-  }, []);
+  const { scene } = useScene();
+  const palette = paletteForScene(scene);
 
   return (
     <PaletteContext.Provider value={palette}>

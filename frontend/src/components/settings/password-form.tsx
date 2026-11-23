@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { useRouter } from "next/navigation";
 import { changePassword } from "@/components/settings/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 
 export function PasswordForm() {
-  const router = useRouter();
-
   async function handleAction(_prev: unknown, formData: FormData) {
     const newPassword = formData.get("newPassword") as string;
     const confirm = formData.get("confirm") as string;
@@ -25,7 +22,7 @@ export function PasswordForm() {
       return { success: false };
     }
     toast.success("密码已修改，请重新登录");
-    router.push("/login");
+    window.location.assign("/login");
     return { success: true };
   }
 

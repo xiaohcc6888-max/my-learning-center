@@ -213,7 +213,7 @@ export function PlanDetail({ plan, tasks, tasksStats }: Props) {
         <div className="text-center py-10 rounded-lg border border-dashed border-border/60">
           <p className="text-sm text-muted-foreground">还没有拆分任务</p>
           <p className="text-xs text-muted-foreground/60 mt-1">
-            在文档工作室的离线整理面板粘贴豆包结果，再同步任务
+            前往文档工作室使用 AI 助手生成或手动整理任务清单，再一键同步任务
           </p>
         </div>
       )}

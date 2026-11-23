@@ -53,13 +53,11 @@ export default function SplitText({
   }, [onLetterAnimationComplete]);
 
   useEffect(() => {
-    if (document.fonts.status === "loaded") {
-      setFontsLoaded(true);
-    } else {
-      document.fonts.ready.then(() => {
-        setFontsLoaded(true);
-      });
-    }
+    let mounted = true;
+    void document.fonts.ready.then(() => {
+      if (mounted) setFontsLoaded(true);
+    });
+    return () => { mounted = false; };
   }, []);
 
   useGSAP(

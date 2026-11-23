@@ -22,6 +22,12 @@ export function getPeriodRange(value: string): [number, number] | null {
   return [start, end];
 }
 
+export function isValidCourseName(value: string) {
+  const name = value.trim();
+  if (!name || /^第\s*\d*\s*(?:[-—至]\s*\d*\s*)?节?$/.test(name)) return false;
+  return !/(?:周数|校区|场地|教师|教学班|学班)/.test(name);
+}
+
 export function periodLabel(range: [number, number]) {
   return range[0] === range[1] ? `第${range[0]}节` : `第${range[0]}-${range[1]}节`;
 }

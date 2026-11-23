@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useScene, type SceneType } from "@/context/scene-context";
 
 /** 场景 → 对应环境音资源；没有专属音频的场景返回 null，播放时静默 */
@@ -51,10 +51,9 @@ export function AmbientSound() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [volume, setVolume] = useState(0.3);
   const [open, setOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cleanupFallbackRef = useRef<(() => void) | null>(null);
   const volumeRef = useRef(0.3);
-  volumeRef.current = volume;
+
 
   // 1) 创建音频实例（仅一次）
   useEffect(() => {
@@ -105,51 +104,15 @@ export function AmbientSound() {
 
   // 音量变化即同步到 audio
   function changeVolume(v: number) {
+    volumeRef.current = v;
     setVolume(v);
     if (audioRef.current) {
       audioRef.current.volume = v;
     }
   }
 
-  // ── 胶囊滑块拖拽逻辑 ──
-  const trackRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
-  // 用于区分「按下+不拖动」的 click 与拖拽，保证不拖拽时也不会误收起
-  const pressedPoint = useRef<{ x: number; y: number } | null>(null);
-
-  const updateFromEvent = useCallback((e: MouseEvent | React.MouseEvent) => {
-    const el = trackRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const y = e.clientY;
-    // 顶部=1，底部=0
-    const ratio = Math.max(0, Math.min(1, (rect.bottom - y) / rect.height));
-    changeVolume(ratio);
-  }, []);
-
-  function handleMouseDown(e: React.MouseEvent) {
-    dragging.current = true;
-    pressedPoint.current = { x: e.clientX, y: e.clientY };
-    updateFromEvent(e);
-    const onMove = (ev: MouseEvent) => updateFromEvent(ev);
-    const onUp = () => {
-      dragging.current = false;
-      pressedPoint.current = null;
-      document.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseup", onUp);
-    };
-    document.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseup", onUp);
-  }
-
   function toggleOpen() {
-    // 若用户刚结束拖拽并把 mouseup 冒泡到按钮（正常不会；但留个闸门更稳）
-    if (pressedPoint.current) return;
-    setOpen((prev) => !prev);
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
+    setOpen((previous) => !previous);
   }
 
   // 点击组件外部自动收起（「点击才弹出」语义下更自然的配对交互）
@@ -158,7 +121,6 @@ export function AmbientSound() {
     const root = document.querySelector<HTMLDivElement>(".ambient-sound-control");
     if (!root) return;
     const onDocClick = (e: MouseEvent) => {
-      if (dragging.current) return;
       const target = e.target as Node | null;
       if (target && root.contains(target)) return;
       setOpen(false);
@@ -189,13 +151,12 @@ export function AmbientSound() {
         {/* 按钮区 */}
         <button
           onClick={toggleOpen}
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 ${isSilent
+          className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-300 ${isSilent
               ? "text-white/40 hover:text-white/70 hover:bg-white/[0.08]"
               : "text-primary hover:bg-primary/[0.08]"
             }`}
           aria-label="调节音量"
           aria-expanded={open}
-          aria-haspopup="true"
         >
           {isSilent ? <LowIcon /> : <SpeakerIcon />}
         </button>
@@ -205,28 +166,18 @@ export function AmbientSound() {
           className={`flex flex-col items-center gap-0 px-2.5 pb-4 transition-all duration-500 ease-out overflow-hidden ${open ? "max-h-48 opacity-100 pt-3" : "max-h-0 opacity-0 pt-0 pb-0"
             }`}
         >
-          {/* 胶囊轨道 */}
-          <div
-            ref={trackRef}
-            onMouseDown={handleMouseDown}
-            className="relative h-28 w-3.5 rounded-full bg-white/[0.08] cursor-pointer overflow-hidden"
-            role="slider"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={fillPercent}
-            aria-label="音量"
-          >
-            {/* 填充区 */}
-            <div
-              className="absolute bottom-0 left-0 right-0 rounded-full bg-gradient-to-t from-primary to-primary transition-[height] duration-75"
-              style={{ height: `${fillPercent}%` }}
+          {open && (
+            <input
+              aria-label="音量"
+              type="range"
+              min={0}
+              max={100}
+              value={fillPercent}
+              onChange={(event) => changeVolume(Number(event.target.value) / 100)}
+              className="h-28 w-6 cursor-pointer accent-primary"
+              style={{ writingMode: "vertical-lr", direction: "rtl" }}
             />
-            {/* 拖拽手柄 */}
-            <div
-              className="absolute left-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-white shadow-md border border-white/25 transition-all duration-75"
-              style={{ bottom: `calc(${fillPercent}% - 7px)` }}
-            />
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import httpx
 import json
 import os
 import secrets
@@ -9,17 +10,39 @@ from datetime import datetime, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from cache import cache
-from database import db, now, tables, wire
+from database import Session, db, now, tables, wire
 
 app = FastAPI(title="个人学习空间 · FastAPI", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url="/api/redoc")
 COOKIE = "better-auth.session_token"
+CONFLICT = "内容已在其他窗口更新，请刷新后重试"
 user_fields = {"id", "name", "email", "username", "displayUsername", "emailVerified", "image", "bio", "theme", "createdAt", "updatedAt"}
+ALLOWED_METHOD_OVERRIDES = {"PATCH", "PUT", "DELETE"}
+
+
+class MethodOverrideMiddleware:
+    """Allow clients whose HTTP stack lacks PATCH (e.g. WeChat wx.request) to send POST + X-HTTP-Method-Override."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("method") == "POST":
+            for raw_key, raw_val in scope.get("headers") or ():
+                if raw_key.lower() == b"x-http-method-override":
+                    override = raw_val.decode("latin-1", "ignore").strip().upper()
+                    if override in ALLOWED_METHOD_OVERRIDES:
+                        scope = dict(scope, method=override)
+                    break
+        await self.asgi_app(scope, receive, send)
+
+
+app.add_middleware(MethodOverrideMiddleware)
 
 
 @app.exception_handler(HTTPException)
@@ -62,12 +85,79 @@ def create(session, model, values):
     return dict(record(session, model, id=key))
 
 
+def next_at(current=None):
+    candidate = now()
+    if current is not None:
+        candidate = max(candidate, current.replace(microsecond=current.microsecond // 1000 * 1000) + timedelta(milliseconds=1))
+    return candidate
+
+
 def change(session, model, key, values):
     table = tables[model]
     if "updatedAt" in table.c:
-        values["updatedAt"] = now()
+        current = session.execute(select(table.c.updatedAt).where(table.c.id == key)).scalar()
+        values["updatedAt"] = next_at(current)
     session.execute(update(table).where(table.c.id == key).values(**values))
     return dict(record(session, model, id=key))
+
+
+def guarded_change(session, model, key, uid, values, base, current=None):
+    current = current if current is not None else owned(session, model, key, uid)
+    if not isinstance(base, str):
+        raise HTTPException(400, "baseUpdatedAt 格式不正确")
+    if wire(current.get("updatedAt")) != base:
+        raise HTTPException(409, CONFLICT)
+    table = tables[model]
+    values = dict(values)
+    values["updatedAt"] = next_at(current["updatedAt"])
+    result = session.execute(update(table).where(table.c.id == key, table.c.userId == uid, table.c.updatedAt == current["updatedAt"]).values(**values))
+    if result.rowcount != 1:
+        raise HTTPException(409, CONFLICT)
+    return dict(record(session, model, id=key, userId=uid))
+
+
+def ai_settings():
+    base = (os.getenv("AI_BASE_URL") or "").strip().rstrip("/")
+    model = (os.getenv("AI_MODEL") or "").strip()
+    key = (os.getenv("AI_API_KEY") or "").strip().strip('"').strip("'")
+    if not base or not model or not key:
+        raise HTTPException(503, "AI 服务尚未配置；请检查 AI_BASE_URL、AI_MODEL、AI_API_KEY")
+    return base, model, key
+
+
+def ai_complete(messages, temperature=0.5, max_tokens=1600):
+    base, model, key = ai_settings()
+    payload = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": False}
+    try:
+        response = httpx.post(
+            base + "/chat/completions",
+            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            json=payload,
+            timeout=httpx.Timeout(90.0, connect=15.0),
+        )
+    except httpx.TimeoutException:
+        raise HTTPException(504, "AI 响应超时，请稍后重试")
+    except httpx.HTTPError:
+        raise HTTPException(502, "AI 服务连接失败，请检查 API 地址")
+    if response.status_code == 401:
+        raise HTTPException(503, "AI 密钥无效或已失效")
+    if response.status_code == 429:
+        raise HTTPException(429, "AI 请求过于频繁，请稍后重试")
+    if response.status_code >= 400:
+        raise HTTPException(502, f"AI 服务返回错误（{response.status_code}）")
+    try:
+        message = response.json()["choices"][0]["message"]
+        content = message.get("content")
+        if not content:
+            content = message.get("reasoning_content")
+        if isinstance(content, list):
+            content = "".join(part.get("text", "") if isinstance(part, dict) else str(part) for part in content)
+        content = (content or "").strip()
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(502, "AI 返回格式异常")
+    if not content:
+        raise HTTPException(502, "AI 没有返回内容")
+    return content
 
 
 def current(request: Request, session=Depends(db)):
@@ -199,6 +289,14 @@ class CourseInput(BaseModel):
     classroom: str | None = Field(default=None,max_length=80)
     teacher: str | None = Field(default=None,max_length=40)
 
+    @field_validator("courseName")
+    @classmethod
+    def validate_course_name(cls,value):
+        name=value.strip()
+        if not name or re.fullmatch(r"第\s*\d*\s*(?:[-—至]\s*\d*\s*)?节?",name) or re.search(r"周数|校区|场地|教师|教学班|学班",name):
+            raise ValueError("课程名称不完整，请填写实际课程名")
+        return name
+
 
 @app.post("/api/schedule",status_code=201)
 def add_course(data: CourseInput,auth=Depends(current),session=Depends(db)):
@@ -223,30 +321,183 @@ def user_rows(session,model,uid,order=None):
     return [dict(r) for r in session.execute(query).mappings()]
 
 
+WEEKDAY_NAMES=("一","二","三","四","五","六","日")
+
+
+def beijing_now():
+    return now()+timedelta(hours=8)
+
+
+def day_part(hour):
+    if hour<5:return "深夜"
+    if hour<9:return "早晨"
+    if hour<12:return "上午"
+    if hour<14:return "中午"
+    if hour<18:return "下午"
+    if hour<23:return "晚上"
+    return "深夜"
+
+
+def course_label(row):
+    room=f"，{row['classroom']}" if row.get("classroom") else ""
+    return f"{row['startTime']}-{row['endTime']} {row['courseName']}{room}"
+
+
+def study_snapshot(session,uid,include_week=False):
+    """Compact, server-owned facts used by every AI surface."""
+    moment=beijing_now();today_no=moment.isoweekday();tomorrow=moment+timedelta(days=1)
+    courses=user_rows(session,"CourseSchedule",uid)
+    courses.sort(key=lambda row:(row["weekday"],row["startTime"],row["period"]))
+    by_day={day:[row for row in courses if row["weekday"]==day] for day in range(1,8)}
+    tasks_table=tables["PlanTask"]
+    all_tasks=[dict(row) for row in session.execute(select(tasks_table).where(tasks_table.c.userId==uid).order_by(tasks_table.c.weekNumber,tasks_table.c.dayNumber,tasks_table.c.createdAt)).mappings()]
+    plans=user_rows(session,"Plan",uid,["updatedAt"])
+    plan_names={plan["id"]:plan["name"] for plan in plans}
+    pending=[task for task in all_tasks if task["status"] in ("pending","in_progress")][:12]
+    midnight=moment.replace(hour=0,minute=0,second=0,microsecond=0)-timedelta(hours=8)
+    next_midnight=midnight+timedelta(days=1);yesterday_midnight=midnight-timedelta(days=1)
+    records=user_rows(session,"StudyRecord",uid)
+
+    def finished_between(start,end):
+        return sum(1 for task in all_tasks if task["status"]=="done" and task["completedAt"] and start<=task["completedAt"]<end)
+
+    def focus_between(start,end):
+        return round(sum((record["totalMinutes"] or 0) for record in records if (record.get("checkinId") or "").startswith("focus-") and start<=record["date"]<end))
+
+    def courses_text(day):
+        rows=by_day[day]
+        return "；".join(course_label(row) for row in rows) if rows else "无课程记录"
+
+    lines=[
+        f"当前时间（北京时间）：{moment.strftime('%Y-%m-%d %H:%M')}，周{WEEKDAY_NAMES[today_no-1]}，{day_part(moment.hour)}。",
+        f"今天（{moment.strftime('%Y-%m-%d')} 周{WEEKDAY_NAMES[today_no-1]}）课程：{courses_text(today_no)}",
+        f"明天（{tomorrow.strftime('%Y-%m-%d')} 周{WEEKDAY_NAMES[tomorrow.isoweekday()-1]}）课程：{courses_text(tomorrow.isoweekday())}",
+        "日期使用规则：需要具体日期时只能使用上面给出的今天/明天；其他任务用“第N周 周X”或“明天/后天”表示，不要自行推算具体日历日期；不要安排今天之前的时间。",
+    ]
+    if include_week:
+        weekly="；".join(f"周{WEEKDAY_NAMES[day-1]} "+"、".join(course_label(row) for row in by_day[day]) for day in range(1,8) if by_day[day])
+        lines.append("每周固定课程："+(weekly or "暂无课表记录"))
+    if pending:
+        items=[]
+        for task in pending:
+            plan_name=plan_names.get(task["planId"],"计划")
+            week=f"（第{task['weekNumber']}周）" if task.get("weekNumber") else ""
+            items.append(f"{plan_name}·{task['title']}{week}")
+        lines.append(f"未完成任务（{len(pending)} 项，按计划顺序）："+"；".join(items))
+    else:
+        lines.append("未完成任务：暂无")
+    if plans:
+        summaries=[]
+        for plan in plans[:6]:
+            tasks=[task for task in all_tasks if task["planId"]==plan["id"]]
+            done=sum(task["status"]=="done" for task in tasks)
+            if tasks:
+                progress=round(done/len(tasks)*100)
+                summaries.append(f"{plan['name']}（{progress}%，{done}/{len(tasks)}）")
+            else:
+                summaries.append(f"{plan['name']}（尚未拆解任务）")
+        lines.append("计划："+"；".join(summaries))
+    else:
+        lines.append("计划：暂无")
+    lines.append(f"今天已完成 {finished_between(midnight,next_midnight)} 项，专注 {focus_between(midnight,next_midnight)} 分钟；昨天完成 {finished_between(yesterday_midnight,midnight)} 项，专注 {focus_between(yesterday_midnight,midnight)} 分钟。")
+    return "\n".join(lines)
+
+
+def ai_system_prompt(kind,snapshot,document=""):
+    common=(
+        "你是个人学习空间里的学习助手。用中文回答，内容具体、简洁、可执行。"
+        "先读取下面的当前时间、今天和明天课程、未完成任务、计划与专注记录，再回答。"
+        "如果现在是 18:00 之后，今天白天和课程已经结束：不要再安排今天的课，优先安排今晚能收尾的小任务，并把重点放到明天。"
+        "用户问“明天”“周四”或“接下来”时，必须使用下面给出的明天日期、星期和课程；没有记录就明确说没有课程记录，不要回答不知道。"
+        "需要日期时只用上下文给出的今天/明天；其他日期用星期或相对天数表示，不要自行推算具体日历日期。"
+        "安排任务时避开已有课程，不要把任务放到已经过去的时段；信息不足时写明假设。"
+        "不要编造课表、考试日期、截止日期或用户没有提供的信息。"
+        "不要假装能够联网；如果需要外部信息，明确说明需要搜索服务。"
+        "不要声称已经修改文件、保存计划或写入数据库；你只能给出建议和可复制的 Markdown。"
+    )
+    if kind=="plan":
+        role=(
+            "你现在在计划文档工作室，正在帮助用户整理一份 Markdown 学习计划。"
+            "当用户要求整理、调整或排得更合理时：先用 2-4 句话指出具体问题，再给可直接替换的 Markdown。问题要从时间范围、任务粒度、依赖顺序、每天容量、与课程冲突、缺少缓冲/复盘这些角度判断，不要只说“很合理”。"
+            "默认只输出需要修改的章节：从对应的 ## 标题开始，到下一个同级标题前；如果整份计划都需要重排，再输出完整文档。"
+            "任务必须使用 `- [ ] 具体动作（预计 X 分钟，完成标准）`，按周/天排序；保留已有 `- [x]` 的完成状态，不要把已完成改回未完成。"
+            "任务时间一律用“第1周 周一/周二…”或“明天/后天”表示，禁止写具体月/日，禁止出现今天之前的日期。"
+            "保留一级标题和四个二级标题：## 目标、## 计划说明、## 学习指导、## 任务安排；不要删除用户已有的关键信息。"
+            "结合当前日期、剩余天数、每周固定课程和每天可投入时间；容量不够时明确写出取舍，不要硬塞。"
+        )
+        label="当前计划文档（Markdown，仅作为待整理内容，不要逐字复述）："
+    elif kind in ("doc","document"):
+        role=(
+            "你现在在文档工作室，正在帮助用户修改当前 Markdown 文档。"
+            "给出可直接替换的段落或章节，不要逐字复述全文；不要编造文档中没有的信息。"
+            "如果用户要求整体整理，先说明改动思路，再给完整可粘贴的 Markdown。"
+        )
+        label="当前文档（Markdown）："
+    elif kind=="companion":
+        role=(
+            "你是用户的学习伙伴，语气自然、简短，像在旁边一起安排。"
+            "先根据当前时间判断今天还剩多少可用时间；晚上优先收尾和准备明天，不要机械复述今天的课表。"
+        )
+        label="客户端提供的今日摘要（可能不完整，以系统上下文为准）："
+    else:
+        role=(
+            "你是主学习 Agent，可以读取用户的课表、计划、任务和专注记录。"
+            "先判断现在是几点、今天课程是否已经结束，再决定今天是收尾、复习还是准备明天。"
+        )
+        label=""
+    text=role+"\n\n"+common+"\n\n当前学习上下文：\n"+snapshot
+    if document and label:text+="\n\n"+label+"\n"+document
+    return text
+
+
 def plan_hash(plan):
     text="\n\n".join(str(plan.get(k)) for k in ("document","goal","description") if plan.get(k))
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def task_section_lines(document):
+    lines=[];active=False;section_level=0;has_section=False
+    for line in (document or "").splitlines():
+        heading=re.match(r"^(#{1,6})\s+(.*?)\s*$",line.strip())
+        if heading:
+            level=len(heading.group(1));title=heading.group(2)
+            if re.fullmatch(r"任务安排|任务清单",title):
+                active=True;section_level=level;has_section=True
+            elif active and level<=section_level:
+                active=False;section_level=0
+            continue
+        if active:lines.append(line)
+    return has_section,lines
+
+
 def sync_tasks(session,plan):
     uid=plan["userId"];t=tables["PlanTask"]
-    existing=[dict(r) for r in session.execute(select(t).where(t.c.planId==plan["id"],t.c.userId==uid)).mappings()]
+    existing=[dict(r) for r in session.execute(select(t).where(t.c.planId==plan["id"],t.c.userId==uid).order_by(t.c.createdAt,t.c.id)).mappings()]
     norm=lambda s:re.sub(r"\s+"," ",s.strip().lower())
-    known={norm(r["title"]):r for r in existing};active=False;created=updated=0
-    for line in (plan.get("document") or "").splitlines():
-        if re.match(r"^#{1,6}\s*(任务安排|任务清单)\s*$",line.strip()):active=True;continue
-        if active and re.match(r"^#{1,6}\s+",line.strip()):break
+    wanted={}
+    has_section,lines=task_section_lines(plan.get("document"))
+    for line in lines:
         match=re.match(r"^\s*[-*+]\s+\[([ xX])\]\s+(.+?)\s*$",line)
-        if not active or not match:continue
-        title=match[2].strip();done=match[1].lower()=="x";old=known.get(norm(title))
-        if old:
-            if done!=(old["status"]=="done"):
-                change(session,"PlanTask",old["id"],{"status":"done" if done else "pending","completedAt":now() if done else None});updated+=1
-        else:
-            item=create(session,"PlanTask",{"userId":uid,"planId":plan["id"],"title":title,"status":"done" if done else "pending","completedAt":now() if done else None})
-            known[norm(title)]=item;created+=1
+        if not match:continue
+        title=match[2].strip();wanted[norm(title)]={"title":title,"done":match[1].lower()=="x"}
+    groups={}
+    for row in existing:groups.setdefault(norm(row["title"]),[]).append(row)
+    keep=set();created=updated=deleted=0
+    for key,item in wanted.items():
+        group=groups.get(key)
+        if not group:
+            create(session,"PlanTask",{"userId":uid,"planId":plan["id"],"title":item["title"],"status":"done" if item["done"] else "pending","completedAt":now() if item["done"] else None});created+=1
+            continue
+        old=group[0];keep.add(old["id"]);patch={};status="done" if item["done"] else "pending"
+        if old["status"]!=status:patch.update(status=status,completedAt=now() if item["done"] else None)
+        if old["title"]!=item["title"]:patch["title"]=item["title"]
+        if patch:change(session,"PlanTask",old["id"],patch);updated+=1
+    if has_section:
+        remove=[row["id"] for row in existing if row["id"] not in keep]
+        if remove:
+            session.execute(delete(t).where(t.c.id.in_(remove),t.c.planId==plan["id"],t.c.userId==uid));deleted=len(remove)
     change(session,"Plan",plan["id"],{"tasksSourceHash":plan_hash(plan)})
-    return {"created":created,"updated":updated}
+    return {"created":created,"updated":updated,"deleted":deleted}
 
 
 @app.get("/api/plans")
@@ -269,8 +520,67 @@ def add_plan(data:dict,auth=Depends(current),session=Depends(db)):
     if data.get("startDate"):
         try:values["startDate"]=datetime.fromisoformat(data["startDate"].replace("Z","+00:00")).replace(tzinfo=None)
         except ValueError:raise HTTPException(400,"开始日期不正确")
-    plan=create(session,"Plan",values);sync_tasks(session,plan);session.commit();cache.invalidate(uid)
+    plan=create(session,"Plan",values);sync_tasks(session,plan);plan=dict(record(session,"Plan",id=plan["id"],userId=uid));session.commit();cache.invalidate(uid)
     return wire({"plan":plan})
+
+
+class PlanGenerateInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    goal: str = Field(min_length=1, max_length=2000)
+    weeks: int | None = Field(default=None, ge=1, le=52)
+    hoursPerDay: float | None = Field(default=None, ge=0.5, le=16)
+    courses: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+@app.post("/api/plans/ai")
+def generate_plan(data: PlanGenerateInput,auth=Depends(current),session=Depends(db)):
+    uid=auth["user"]["id"]
+    moment=beijing_now();weeks=data.weeks or 4;start=(moment+timedelta(days=1)).date() if moment.hour>=18 else moment.date();end=start+timedelta(days=weeks*7-1);hours=data.hoursPerDay or 1.5
+    snapshot=study_snapshot(session,uid,include_week=True)
+    prompt = (
+        "你是一个学习计划设计助手。请根据用户信息、当前时间和学习上下文，生成一份中文 Markdown 学习计划，"
+        "不要输出代码围栏，不要输出与计划无关的解释。\n\n"
+        "必须包含这些二级标题：## 目标、## 计划说明、## 学习指导、## 任务安排。\n"
+        f"当前时间：{moment.strftime('%Y-%m-%d %H:%M')}，周{WEEKDAY_NAMES[moment.isoweekday()-1]}，{day_part(moment.hour)}。\n"
+        f"计划开始：{start.strftime('%Y-%m-%d')}；周期：{weeks} 周；预计结束：{end.strftime('%Y-%m-%d')}；每天可投入：{hours} 小时。\n"
+        f"计划名称：{data.name.strip()}\n"
+        f"学习目标：{data.goal.strip()}\n"
+        f"课程/教材：{data.courses or '未提供'}\n"
+        f"补充说明：{data.notes or '无'}\n\n"
+        "安排要求：\n"
+        "- ## 任务安排 使用 Markdown 任务列表，格式为 `- [ ] 具体动作（预计 X 分钟，完成标准）`，至少 5 项；\n"
+        "- 任务时间用“第N周 周X”或“第N天”表示，不要自行写具体月/日；如果当前时间在 18:00 之后，计划从明天开始，今天只保留可选的 20 分钟收尾任务；\n"
+        "- 按周分阶段，每周留出至少一次缓冲/复盘，不要把每天排满；\n"
+        "- 避开学习上下文中的固定课程时间，晚上不要把任务排到白天课程时段；\n"
+        "- 如果周期或每天投入不足以完成目标，在 ## 计划说明 中明确写出取舍，不要硬塞；\n"
+        "- 未指定周期或每日投入时，按 4 周、每天 1.5 小时做保守假设，并在 ## 计划说明 中写明；\n"
+        "- 不要编造用户没有提供的考试日期、成绩或课程要求。\n\n"
+        f"当前学习上下文：\n{snapshot}"
+    )
+    content = ai_complete([
+        {"role": "system", "content": "你只负责生成结构清晰、可执行的中文学习计划，并认真考虑用户当前时间、课表和任务负担。"},
+        {"role": "user", "content": prompt},
+    ], temperature=0.4, max_tokens=3000)
+    content = re.sub(r"^```(?:markdown|md)?\s*", "", content.strip(), flags=re.I)
+    content = re.sub(r"\s*```$", "", content).strip()
+    if not re.match(r"^#\s+", content):
+        content = f"# {data.name.strip()}\n\n{content}"
+    if not re.search(r"^#{1,6}\s*(任务安排|任务清单)\s*$", content, re.M):
+        raise HTTPException(502, "AI 返回的计划缺少任务安排，请重试")
+    values = {
+        "userId": uid,
+        "name": data.name.strip()[:120],
+        "goal": data.goal.strip()[:500],
+        "description": (data.notes or "").strip()[:2000] or None,
+        "document": content[:500000],
+    }
+    plan = create(session, "Plan", values)
+    sync_tasks(session, plan)
+    plan = dict(record(session, "Plan", id=plan["id"], userId=uid))
+    session.commit()
+    cache.invalidate(uid)
+    return wire({"plan": plan})
 
 
 @app.get("/api/plans/{key}")
@@ -280,7 +590,7 @@ def get_plan(key:str,auth=Depends(current),session=Depends(db)):
 
 @app.patch("/api/plans/{key}")
 def update_plan(key:str,data:dict,auth=Depends(current),session=Depends(db)):
-    uid=auth["user"]["id"];owned(session,"Plan",key,uid)
+    uid=auth["user"]["id"];plan=owned(session,"Plan",key,uid)
     values={k:v for k,v in data.items() if k in ("name","goal","description","document","status","startDate")}
     if values.get("status") and values["status"] not in ("active","paused","completed","archived"):raise HTTPException(400,"计划状态不正确")
     for k in ("name","goal","description","document"):
@@ -289,8 +599,10 @@ def update_plan(key:str,data:dict,auth=Depends(current),session=Depends(db)):
     if values.get("startDate"):
         try:values["startDate"]=datetime.fromisoformat(values["startDate"].replace("Z","+00:00")).replace(tzinfo=None)
         except ValueError:raise HTTPException(400,"开始日期不正确")
-    result=change(session,"Plan",key,values)
-    if "document" in values:sync_tasks(session,result)
+    base=data.get("baseUpdatedAt")
+    result=change(session,"Plan",key,values) if base is None else guarded_change(session,"Plan",key,uid,values,base,plan)
+    if "document" in values:
+        sync_tasks(session,result);result=dict(record(session,"Plan",id=key,userId=uid))
     session.commit();cache.invalidate(uid)
     return wire(result)
 
@@ -328,13 +640,17 @@ def update_task(key:str,data:dict,auth=Depends(current),session=Depends(db)):
     if "title" in values and (not isinstance(values["title"],str) or not values["title"].strip() or "\n" in values["title"] or "\r" in values["title"]):raise HTTPException(400,"任务标题格式不正确")
     result=change(session,"PlanTask",task["id"],values)
     # The task drawer and Markdown editor share one checklist. Persist both directions.
-    active=False;lines=[];normalize=lambda text:re.sub(r"\s+"," ",text.strip().lower())
+    active=False;section_level=0;lines=[];normalize=lambda text:re.sub(r"\s+"," ",text.strip().lower())
     for line in (plan.get("document") or "").splitlines(keepends=True):
-        if re.match(r"^#{1,6}\s*(任务安排|任务清单)\s*$",line.strip()):active=True
-        elif active and re.match(r"^#{1,6}\s+",line.strip()):active=False
-        match=re.match(r"^(\s*[-*+]\s+\[)[ xX](\]\s+)(.*?)(\r?\n|$)",line)
-        if active and match and normalize(match[3])==normalize(task["title"]):
-            line=match[1]+("x" if result["status"]=="done" else " ")+match[2]+result["title"]+match[4]
+        heading=re.match(r"^(#{1,6})\s+(.*?)\s*$",line.strip())
+        if heading:
+            level=len(heading.group(1));title=heading.group(2)
+            if re.fullmatch(r"任务安排|任务清单",title):active=True;section_level=level
+            elif active and level<=section_level:active=False;section_level=0
+        else:
+            match=re.match(r"^(\s*[-*+]\s+\[)[ xX](\]\s+)(.*?)(\r?\n|$)",line)
+            if active and match and normalize(match[3])==normalize(task["title"]):
+                line=match[1]+("x" if result["status"]=="done" else " ")+match[2]+result["title"]+match[4]
         lines.append(line)
     document="".join(lines)
     if document!=(plan.get("document") or ""):
@@ -401,12 +717,14 @@ def get_document(key:str,auth=Depends(current),session=Depends(db)):
 
 @app.patch("/api/documents/{key}")
 def update_document(key:str,data:dict,auth=Depends(current),session=Depends(db)):
-    uid=auth["user"]["id"];owned(session,"Document",key,uid)
+    uid=auth["user"]["id"];doc=owned(session,"Document",key,uid)
     values={k:v for k,v in data.items() if k in ("title","content")}
     if any(not isinstance(v,str) for v in values.values()):raise HTTPException(400,"文档格式不正确")
     if len(values.get("content", ""))>500000:raise HTTPException(413,"文档过大")
     if "title" in values:values["title"]=values["title"][:120]
-    doc=change(session,"Document",key,values);session.commit();return wire({"document":doc})
+    base=data.get("baseUpdatedAt")
+    doc=change(session,"Document",key,values) if base is None else guarded_change(session,"Document",key,uid,values,base,doc)
+    session.commit();return wire({"document":doc})
 
 
 @app.delete("/api/documents/{key}")
@@ -436,6 +754,48 @@ def stats(auth=Depends(current),session=Depends(db)):
 def statistics_view(auth=Depends(current),session=Depends(db)):
     uid=auth["user"]["id"]
     return wire({"user":auth["user"],"plans":plans(auth,session)["plans"],"focusRecords":user_rows(session,"StudyRecord",uid,["date"]),"checkins":user_rows(session,"Checkin",uid)})
+
+
+@app.get("/api/companion/context")
+def companion_context(auth=Depends(current),session=Depends(db)):
+    uid=auth["user"]["id"]
+    local_now=now()+timedelta(hours=8)
+    local_midnight=local_now.replace(hour=0,minute=0,second=0,microsecond=0)
+    today_start=local_midnight-timedelta(hours=8)
+    yesterday_start=today_start-timedelta(days=1)
+    tomorrow_start=today_start+timedelta(days=1)
+    weekday=local_now.isoweekday()
+    courses=[r for r in user_rows(session,"CourseSchedule",uid) if r["weekday"]==weekday]
+    courses.sort(key=lambda r:(r["startTime"],r["period"]))
+    all_tasks=user_rows(session,"PlanTask",uid)
+    pending=[task for task in all_tasks if task["status"]!="done"]
+    done_today=[task for task in all_tasks if task["status"]=="done" and task["completedAt"] and today_start<=task["completedAt"]<tomorrow_start]
+    done_yesterday=[task for task in all_tasks if task["status"]=="done" and task["completedAt"] and yesterday_start<=task["completedAt"]<today_start]
+    focus=user_rows(session,"StudyRecord",uid)
+    focus_today=sum(r["totalMinutes"] for r in focus if r["checkinId"] and r["checkinId"].startswith("focus-") and today_start<=r["date"]<tomorrow_start)
+    focus_yesterday=sum(r["totalMinutes"] for r in focus if r["checkinId"] and r["checkinId"].startswith("focus-") and yesterday_start<=r["date"]<today_start)
+    plan_rows=user_rows(session,"Plan",uid)
+    plan_summaries=[]
+    for plan in plan_rows:
+        tasks=[task for task in all_tasks if task["planId"]==plan["id"]]
+        done=sum(task["status"]=="done" for task in tasks)
+        plan_summaries.append({"id":plan["id"],"name":plan["name"],"progress":round(done/len(tasks)*100) if tasks else 0,"totalTasks":len(tasks),"completedTasks":done})
+    return wire({
+        "user": {"name": auth["user"].get("name"), "image": auth["user"].get("image")},
+        "date": local_now.strftime("%Y-%m-%d"),
+        "weekday": ["一","二","三","四","五","六","日"][weekday-1],
+        "today": {
+            "courses": courses,
+            "pendingTasks": pending[:8],
+            "pendingCount": len(pending),
+            "completedCount": len(done_today),
+            "focusMinutes": round(focus_today),
+        },
+        "yesterday": {"completedCount": len(done_yesterday), "focusMinutes": round(focus_yesterday)},
+        "plans": plan_summaries,
+        "documentCount": len(user_rows(session,"Document",uid)),
+        "suggestions": ["回顾一下昨天", "今天先做什么", "帮我安排今晚", "问我一个问题"],
+    })
 
 
 @app.get("/api/conversations")
@@ -560,22 +920,117 @@ def decision_feedback(key:str,data:dict,auth=Depends(current),session=Depends(db
     owned(session,"AgentDecision",key,auth["user"]["id"]);item=change(session,"AgentDecision",key,{"feedback":str(data.get("feedback") or "")[:2000]});session.commit();return wire({"decision":item})
 
 
+class AiMessage(BaseModel):
+    role: str
+    content: str = Field(max_length=200000)
+
+
+class AiChatInput(BaseModel):
+    messages: list[AiMessage] = Field(default_factory=list, max_length=30)
+    conversationId: str | None = None
+    studioContext: dict | None = None
+
+
+@app.post("/api/ai")
+def ai_chat(data: AiChatInput,auth=Depends(current),session=Depends(db)):
+    user_id = auth["user"]["id"]
+    messages = [m for m in data.messages if m.role in ("user", "assistant") and m.content.strip()]
+    if not messages or messages[-1].role != "user":
+        raise HTTPException(400, "消息格式不正确")
+    context = data.studioContext or {}
+    kind = str(context.get("kind") or "").strip().lower()
+    document = str(context.get("document") or "")[:20000]
+    snapshot = study_snapshot(session, user_id, include_week=True)
+    system = ai_system_prompt(kind, snapshot, document)
+    prompt_messages = [{"role": "system", "content": system}] + [
+        {"role": m.role, "content": m.content} for m in messages[-8:]
+    ]
+    new_conversation = not data.conversationId
+    if data.conversationId:
+        conversation = owned(session, "Conversation", data.conversationId, user_id)
+        conversation_id = conversation["id"]
+    else:
+        first = messages[0].content.strip().replace("\n", " ")
+        conversation = create(session, "Conversation", {"userId": user_id, "title": first[:60] or "新对话"})
+        conversation_id = conversation["id"]
+
+    base, model, key = ai_settings()
+    payload = {"model": model, "messages": prompt_messages, "temperature": 0.6, "max_tokens": 1600, "stream": True}
+    client = httpx.Client(timeout=httpx.Timeout(120.0, connect=15.0))
+    try:
+        response = client.send(client.build_request(
+            "POST",
+            base + "/chat/completions",
+            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            json=payload,
+        ), stream=True)
+    except httpx.TimeoutException:
+        client.close()
+        raise HTTPException(504, "AI 响应超时，请稍后重试")
+    except httpx.HTTPError:
+        client.close()
+        raise HTTPException(502, "AI 服务连接失败，请检查 API 地址")
+    if response.status_code == 401:
+        response.close(); client.close()
+        raise HTTPException(503, "AI 密钥无效或已失效")
+    if response.status_code == 429:
+        response.close(); client.close()
+        raise HTTPException(429, "AI 请求过于频繁，请稍后重试")
+    if response.status_code >= 400:
+        status = response.status_code
+        response.close(); client.close()
+        raise HTTPException(502, f"AI 服务返回错误（{status}）")
+
+    to_save = messages if new_conversation else [messages[-1]]
+    for message in to_save:
+        create(session, "ConversationMessage", {"conversationId": conversation_id, "role": message.role, "content": message.content})
+    session.commit()
+
+    def generate():
+        chunks = []
+        try:
+            for raw_line in response.iter_lines():
+                line = raw_line.decode("utf-8", "ignore") if isinstance(raw_line, bytes) else raw_line
+                if not line or not line.startswith("data:"):
+                    continue
+                payload_text = line[5:].strip()
+                if payload_text == "[DONE]":
+                    break
+                try:
+                    event = json.loads(payload_text)
+                    choice = (event.get("choices") or [{}])[0]
+                    text = (choice.get("delta") or {}).get("content")
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if text:
+                    chunks.append(text)
+                    yield text
+            answer = "".join(chunks)
+            if answer:
+                with Session() as stream_session:
+                    create(stream_session, "ConversationMessage", {"conversationId": conversation_id, "role": "assistant", "content": answer})
+                    change(stream_session, "Conversation", conversation_id, {})
+                    stream_session.commit()
+            else:
+                yield "AI 暂时没有返回内容，请再试一次。"
+        finally:
+            response.close()
+            client.close()
+
+    return StreamingResponse(generate(), media_type="text/plain; charset=utf-8", headers={"X-Conversation-Id": conversation_id})
+
+
 def ai_unavailable(auth=Depends(current)):
-    raise HTTPException(503,"AI 接口暂未配置；当前迁移版尚未启用模型执行器")
+    raise HTTPException(503,"该 AI 功能暂未启用；当前版本只开放对话和计划生成")
 
 
-for path in ("/api/ai","/api/plans/ai","/api/plans/{key}/split","/api/agent/runs","/api/agent/runs/{key}/approval"):
+for path in ("/api/plans/{key}/split","/api/agent/runs","/api/agent/runs/{key}/approval"):
     app.add_api_route(path,ai_unavailable,methods=["POST"])
 
 
 @app.get("/api/agent/cron/daily")
 def daily_agent(auth=Depends(current)):
-    return {"executed":False,"reason":"AI 尚未配置，后台自动执行未启用"}
-
-
-@app.get("/api/oss/presign")
-def oss_status(auth=Depends(current)):
-    raise HTTPException(503,"对象存储未配置，请使用本地头像上传")
+    return {"executed":False,"reason":"自动 Agent 执行器尚未启用"}
 
 
 @app.post("/api/knowledge/documents")

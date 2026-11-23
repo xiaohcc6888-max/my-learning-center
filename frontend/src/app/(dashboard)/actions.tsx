@@ -1,19 +1,23 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { Power } from "@phosphor-icons/react";
 
 export function LogoutButton() {
-  const router = useRouter();
-
   async function handleLogout() {
     try {
-      await authClient.signOut();
+      await fetch("/api/auth/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+      });
     } catch {
-      // session 可能已被其他标签页销毁，忽略错误
+      try {
+        await authClient.signOut();
+      } catch {
+        // session 可能已被其他标签页销毁，忽略错误
+      }
     }
-    router.push("/login");
+    window.location.assign("/login");
   }
 
   return (

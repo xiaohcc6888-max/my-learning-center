@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/client";
 import { usernameClient } from "better-auth/client/plugins";
+export { resolveAuthErrorMessage, resolveSafeRedirect } from "./auth-redirect";
 
 export const authClient = createAuthClient({ plugins: [usernameClient()] });
 

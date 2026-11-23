@@ -18,8 +18,14 @@ import {
 } from "@/components/ui/dialog";
 import { createPlanWithAI, createBlankPlan } from "@/app/(dashboard)/plans/actions";
 
-/** AI 一键生成计划：填要求 → 按内置模板生成标准计划 + 任务 */
-export function AiPlanButton() {
+/** AI 一键生成计划：填要求 → 由 AI 生成标准计划与任务清单 */
+export function AiPlanButton({
+  label = "新建计划",
+  highlight = false,
+}: {
+  label?: string;
+  highlight?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -78,14 +84,18 @@ export function AiPlanButton() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button />}>
-        <Plus className="h-4 w-4 mr-1.5" weight="bold" />
-        新建计划
+        {highlight ? (
+          <Sparkle className="h-4 w-4 mr-1.5" weight="fill" />
+        ) : (
+          <Plus className="h-4 w-4 mr-1.5" weight="bold" />
+        )}
+        {label}
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>新建学习计划</DialogTitle>
           <DialogDescription>
-            填写要求后可按标准模板一键生成完整计划；也可以先建空白计划再手动整理。
+            填写学习目标后可由 AI 一键生成完整计划与任务清单；也可以先建空白计划自由编辑。
           </DialogDescription>
         </DialogHeader>
 

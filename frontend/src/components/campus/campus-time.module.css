@@ -1,25 +1,446 @@
-.clock { display: flex; gap: 16px; align-items: center; color: var(--theme-foreground, #21435c); position: relative; }
-.face { width: 104px; height: 104px; border: 1px solid #0585d04a; border-radius: 50%; background: #ffffff70; position: relative; flex: 0 0 auto; }
-.tick { position: absolute; left: calc(50% - 1px); top: 5px; width: 2px; height: 5px; background: #417eaa80; transform-origin: 1px 46px; }
-.faceCrest { position: absolute; width: 46%; height: 46%; left: 27%; top: 27%; opacity: .13; mix-blend-mode: multiply; }
-.mottoTop,.mottoBottom { position: absolute; font: 9px "KaiTi",serif; letter-spacing: .45em; left: 37%; color: #4e7590; }
-.mottoTop { top: 16px; }.mottoBottom { bottom: 15px; }
-.hour,.minute,.second { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; border-radius: 2px; transform-origin: bottom center; background: #214f74; }
-.hour { height: 24%; width: 3px; }.minute { height: 34%; }.second { height: 39%; width: 1px; background: #0585d0; }.hub { width: 6px; height: 6px; background: #0585d0; position: absolute; top: calc(50% - 3px); left: calc(50% - 3px); border-radius: 50%; }
-.clockText { display: flex; flex-direction: column; gap: 4px; }
-.clockLabel { font-size: 10px; color: var(--theme-muted-foreground,#526d83); }
-.digital { font-family: Georgia,"Times New Roman",serif; font-size: 28px; letter-spacing: .02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.date { font-size: 10px; color: var(--theme-muted-foreground,#526d83); }
-.settings { position: relative; }
-.settings summary { display: flex; list-style: none; cursor: pointer; gap: 6px; align-items: center; font-size: 11px; min-height: 28px; color: var(--theme-primary,#126795); }
-.settings summary::-webkit-details-marker { display: none; }
-.popover { position: absolute; z-index: 60; right: 0; top: calc(100% + 10px); width: 280px; max-width: calc(100vw - 44px); padding: 20px; border: 1px solid var(--theme-border,#b4cada); border-radius: 10px; background: var(--theme-popover,#f2f8fc); color: var(--theme-foreground,#21435c); box-shadow: 0 14px 45px #21435c1a; }
-.popover strong { font-size: 16px; }.zone { display: block; font-size: 10px; margin: 5px 0 18px; opacity: .8; }
-.popover form { display: grid; gap: 10px; }.popover label { font-size: 12px; }
-.popover input { width: 100%; border: 1px solid var(--theme-border,#b4cada); background: var(--theme-background,#e8f2fa); border-radius: 5px; padding: 10px; font: inherit; font-size: 18px; color: inherit; }
-.confirm { border: 0; border-radius: 6px; padding: 12px 18px; min-height: 44px; background: var(--theme-primary,#126795); color: var(--theme-primary-foreground,#fff); cursor: pointer; font: inherit; font-size: 13px; }
-.alarmTools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }.alarmTools button { display: inline-flex; gap: 5px; align-items: center; border: 1px solid var(--theme-border,#b4cada); color: inherit; background: transparent; border-radius: 5px; font-size: 11px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
-.feedback { font-size: 12px; margin: 12px 0 0; }.note { font-size: 10px; line-height: 1.7; opacity: .85; margin: 10px 0 0; }
-.compact .clockLabel { display: none; }.compact .digital { font: 13px "Microsoft YaHei",sans-serif; }.compact .settings summary { font-size: 10px; min-height: 22px; }
-.clock :is(button,input,summary):focus-visible { outline: 2px solid #0585d0; outline-offset: 4px; }
-@media(max-width:540px) { .clock { gap: 7px; }.face { width: 52px; height: 52px; }.tick { top: 3px; height: 3px; transform-origin: 1px 22px; }.mottoTop,.mottoBottom { display: none; }.digital { font-size: 18px; }.clockLabel { font-size: 8px; }.date { display: none; }.settings summary { font-size: 10px; }.clockText { gap: 3px; }.compact .digital { font-size: 12px; } }
+.clock {
+  --clock-accent: var(--campus-accent, var(--theme-primary, #126795));
+  --clock-ink: var(--campus-ink, var(--theme-foreground, #21435c));
+  --clock-muted: var(--campus-muted, var(--theme-muted-foreground, #526d83));
+  --clock-surface: var(--campus-card, rgba(255, 255, 255, 0.64));
+  --clock-border: var(--campus-line, rgba(18, 103, 149, 0.22));
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--clock-ink);
+  position: relative;
+}
+
+.showcase {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.minimalCard {
+  padding: 4px 2px;
+}
+
+/* 经典校徽表盘（彻底消除校徽白底方框） */
+.face {
+  width: 96px;
+  height: 96px;
+  border: 1.5px solid color-mix(in srgb, var(--clock-accent) 42%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in srgb, var(--clock-surface) 96%, #fff),
+    color-mix(in srgb, var(--clock-surface) 72%, transparent)
+  );
+  box-shadow:
+    inset 0 2px 10px color-mix(in srgb, var(--clock-accent) 12%, transparent),
+    0 6px 20px -10px color-mix(in srgb, var(--clock-accent) 45%, transparent);
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.faceGlow {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--clock-accent) 26%, transparent);
+  animation: clock-orbit 48s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes clock-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.tick {
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 5px;
+  width: 1.5px;
+  height: 4.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--clock-ink) 38%, transparent);
+  transform-origin: 0.75px 43px;
+}
+
+.tickMajor {
+  width: 2px;
+  height: 6.5px;
+  background: color-mix(in srgb, var(--clock-accent) 78%, transparent);
+}
+
+.faceCrestMask {
+  position: absolute;
+  width: 44%;
+  height: 44%;
+  left: 28%;
+  top: 28%;
+  border-radius: 50%;
+  overflow: hidden;
+  opacity: 0.2;
+  background: #ffffff;
+}
+
+.faceCrest {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.mottoTop,
+.mottoBottom {
+  position: absolute;
+  font: 9px "STKaiti", "KaiTi", serif;
+  letter-spacing: 0.35em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-left: 0.35em;
+  color: color-mix(in srgb, var(--clock-muted) 92%, transparent);
+  white-space: nowrap;
+}
+
+.mottoTop { top: 15px; }
+.mottoBottom { bottom: 14px; }
+
+.hour,
+.minute,
+.second {
+  position: absolute;
+  left: calc(50% - 1px);
+  bottom: 50%;
+  width: 2px;
+  border-radius: 999px;
+  transform-origin: bottom center;
+  background: var(--clock-ink);
+}
+
+.hour {
+  height: 24%;
+  width: 2.8px;
+  left: calc(50% - 1.4px);
+}
+
+.minute {
+  height: 34%;
+  width: 2px;
+}
+
+.second {
+  height: 40%;
+  width: 1.2px;
+  left: calc(50% - 0.6px);
+  background: var(--clock-accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--clock-accent) 75%, transparent);
+}
+
+.hub {
+  width: 7px;
+  height: 7px;
+  background: var(--clock-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--clock-surface) 90%, transparent);
+  position: absolute;
+  top: calc(50% - 3.5px);
+  left: calc(50% - 3.5px);
+  border-radius: 50%;
+}
+
+/* 星轨流光表盘 */
+.orbitalFace {
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+.orbitalSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.orbitalArc {
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.orbitalBead {
+  filter: drop-shadow(0 0 4px var(--clock-accent));
+}
+
+.clockText {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.clockTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.clockLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--clock-muted);
+  white-space: nowrap;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--clock-accent);
+  box-shadow: 0 0 8px var(--clock-accent);
+  animation: clock-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes clock-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.styleSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--clock-border) 85%, transparent);
+  background: color-mix(in srgb, var(--clock-ink) 5%, transparent);
+}
+
+.styleSwitch button {
+  border: 0;
+  background: transparent;
+  color: var(--clock-muted);
+  font-size: 10px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.styleSwitch button:hover {
+  color: var(--clock-ink);
+}
+
+.styleSwitch button.styleActive {
+  background: var(--clock-accent);
+  color: var(--campus-on-accent, #fff);
+  font-weight: 600;
+}
+
+.digital {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.08;
+  color: var(--clock-ink);
+}
+
+.secTrack {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--clock-ink) 12%, transparent);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.secBar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--clock-accent) 55%, transparent), var(--clock-accent));
+  transition: width 0.4s linear;
+}
+
+.clockBottomRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.date {
+  font-size: 11px;
+  color: var(--clock-muted);
+  white-space: nowrap;
+}
+
+.settings {
+  position: relative;
+}
+
+.settings summary {
+  display: inline-flex;
+  list-style: none;
+  cursor: pointer;
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  min-height: 26px;
+  color: var(--clock-accent);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.popover {
+  position: absolute;
+  z-index: 60;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 280px;
+  max-width: calc(100vw - 44px);
+  padding: 20px;
+  border: 1px solid var(--theme-border, #b4cada);
+  border-radius: 14px;
+  background: var(--surface-elevated, var(--theme-popover, #f2f8fc));
+  color: var(--theme-foreground, #21435c);
+  box-shadow: 0 20px 50px rgba(10, 25, 45, 0.25);
+  backdrop-filter: blur(22px);
+}
+
+.popover strong { font-size: 16px; }
+.zone { display: block; font-size: 10px; margin: 5px 0 18px; opacity: 0.8; }
+.popover form { display: grid; gap: 10px; }
+.popover label { font-size: 12px; }
+.popover input {
+  width: 100%;
+  border: 1px solid var(--theme-border, #b4cada);
+  background: var(--theme-background, #e8f2fa);
+  border-radius: 6px;
+  padding: 10px;
+  font: inherit;
+  font-size: 18px;
+  color: inherit;
+}
+
+.confirm {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 18px;
+  min-height: 44px;
+  background: var(--theme-primary, #126795);
+  color: var(--theme-primary-foreground, #fff);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.alarmTools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.alarmTools button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  border: 1px solid var(--theme-border, #b4cada);
+  color: inherit;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 11px;
+  min-height: 36px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.feedback { font-size: 12px; margin: 12px 0 0; }
+.note { font-size: 10px; line-height: 1.7; opacity: 0.85; margin: 10px 0 0; }
+
+/* 顶栏紧凑模式（/dashboard 等工作台复用） */
+.compact {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  gap: 8px;
+}
+.compact .clockLabel { display: none; }
+.compact .clockText { gap: 1px; }
+.compact .clockBottomRow { gap: 4px; }
+.compact .digital { font: 13px "Microsoft YaHei", sans-serif; color: var(--theme-foreground, #21435c); }
+.compact .settings summary { font-size: 10px; min-height: 20px; color: var(--theme-primary, #126795); }
+
+.clock :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--clock-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px), (orientation: landscape) and (max-height: 520px) {
+  .showcase {
+    padding: 0;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .face,
+  .orbitalFace {
+    width: 46px;
+    height: 46px;
+  }
+  .tick {
+    top: 3px;
+    height: 3.5px;
+    transform-origin: 0.75px 20px;
+  }
+  .mottoTop,
+  .mottoBottom {
+    display: none;
+  }
+  .clockTopRow {
+    gap: 6px;
+  }
+  .clockLabel {
+    display: none;
+  }
+  .styleSwitch {
+    display: inline-flex;
+  }
+  .styleSwitch button {
+    padding: 3px 6px;
+    font-size: 9.5px;
+  }
+  .digital {
+    font-size: 18px;
+  }
+  .date {
+    font-size: 10px;
+  }
+  .compact .digital {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faceGlow,
+  .liveDot {
+    animation: none !important;
+  }
+  .orbitalArc,
+  .secBar {
+    transition: none !important;
+  }
+}

@@ -6,6 +6,7 @@ import { X, CheckCircle, Circle, CircleDashed, ListChecks, PencilSimple, Check }
 import { motion, AnimatePresence } from "motion/react";
 import { toast } from "sonner";
 import type { PlanWithProgress, PlanTaskInfo } from "@/types";
+import { dustDissolve } from "@/lib/dust-dissolve";
 
 interface Props {
   plan: PlanWithProgress | null;
@@ -59,11 +60,13 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
     try {
       const res = await fetch(`/api/plans/${plan.id}/tasks`, { method: "POST" });
       if (!res.ok) throw new Error("同步失败");
-      const data = (await res.json()) as { created?: number; updated?: number };
+      const data = (await res.json()) as { created?: number; updated?: number; deleted?: number };
       const refreshed = await loadTasks(plan.id);
       setTasks(refreshed.tasks);
       setStale(refreshed.stale);
-      toast.success(`已从文档同步任务（新增 ${data.created ?? 0} 项）`);
+      const parts = [`新增 ${data.created ?? 0} 项`];
+      if (data.deleted) parts.push(`移除 ${data.deleted} 项`);
+      toast.success(`已从文档同步任务（${parts.join("，")}）`);
       onRefresh();
     } catch {
       toast.error("同步任务失败，请重试");
@@ -87,14 +90,33 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
   }, [plan, loadTasks]);
 
   useEffect(() => {
-    if (plan) document.body.style.overflow = "hidden";
-    else document.body.style.overflow = "";
-    return () => { document.body.style.overflow = ""; };
+    if (plan) {
+      document.body.style.overflow = "hidden";
+      document.body.classList.add("drawer-active");
+    } else {
+      document.body.style.overflow = "";
+      document.body.classList.remove("drawer-active");
+    }
+    return () => {
+      document.body.style.overflow = "";
+      document.body.classList.remove("drawer-active");
+    };
   }, [plan]);
 
   // 切换任务状态：有改动才自动刷新任务列表
-  const toggleTask = useCallback(async (task: PlanTaskInfo) => {
+  const toggleTask = useCallback(async (task: PlanTaskInfo, row?: HTMLElement | null) => {
     if (!plan) return;
+    if (task.status !== "done" && row) {
+      const effect = dustDissolve(row);
+      if (effect) {
+        row.style.opacity = "0";
+        row.style.pointerEvents = "none";
+        void effect.finally(() => {
+          row.style.opacity = "";
+          row.style.pointerEvents = "";
+        });
+      }
+    }
     setToggling((prev) => new Set(prev).add(task.id));
     const newStatus: PlanTaskInfo["status"] = task.status === "done" ? "pending" : "done";
     try {
@@ -180,10 +202,14 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
           <AnimatePresence>
             {isOpen && plan && (
               <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${plan.name} 任务清单`}
                 initial={{ x: "100%" }}
                 animate={{ x: "0%" }}
                 exit={{ x: "calc(100% + 24px)" }}
                 transition={{ type: "spring", damping: 32, stiffness: 340, mass: 0.9 }}
+                data-dissolve-surface
                 className="fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col
                            rounded-l-2xl
                            border-l border-white/10
@@ -224,25 +250,39 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
                         </button>
                       </>
                     ) : (
-                      <button onClick={() => setEditing(true)}
-                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground transition">
+                      <button
+                        type="button"
+                        aria-label="编辑计划名称"
+                        onClick={() => setEditing(true)}
+                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground transition"
+                      >
                         <PencilSimple className="h-5 w-5" weight="bold" />
                       </button>
                     )}
-                    <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground transition">
+                    <button
+                      type="button"
+                      aria-label="关闭任务清单"
+                      onClick={onClose}
+                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground transition"
+                    >
                       <X className="h-5 w-5" weight="bold" />
                     </button>
                   </div>
                 </div>
 
                 {/* 进度 */}
-                <div className="shrink-0 border-b border-white/8 px-5 py-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-muted-foreground">任务进度</span>
-                    <span className="text-xs tabular-nums">{completed}/{total} 项 · {progress}%</span>
+                <div className="shrink-0 border-b border-border/60 px-5 py-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">任务进度</span>
+                    <span className="text-xs font-semibold tabular-nums text-foreground">
+                      {completed}/{total} 项 · {progress}%
+                    </span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-white/8">
-                    <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-track)]">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-500"
+                      style={{ width: `${progress}%` }}
+                    />
                   </div>
                 </div>
 
@@ -250,45 +290,59 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
                 <div className="flex-1 overflow-y-auto px-5 py-4">
                   {/* 文档改动后任务过期提示 */}
                   {stale && (
-                    <div className="mb-3 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] px-3 py-2.5">
-                      <p className="text-xs leading-snug text-amber-200/90">文档中的任务有改动，点击“同步任务”更新清单</p>
+                    <div className="mb-3 rounded-xl border border-amber-500/35 bg-amber-500/12 px-3.5 py-2.5">
+                      <p className="text-xs font-medium leading-5 text-foreground">
+                        文档中的任务有改动，点击「同步任务」更新清单
+                      </p>
                     </div>
                   )}
 
                   {syncing && (
-                    <div className="mb-3 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2.5">
+                    <div className="mb-3 rounded-xl border border-primary/25 bg-primary/[0.08] px-3.5 py-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="size-1.5 shrink-0 rounded-full bg-primary animate-pulse" />
-                        <p className="text-xs text-primary">正在从文档同步任务，请稍候…</p>
+                        <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-primary" />
+                        <p className="text-xs font-medium text-primary">正在从文档同步任务，请稍候…</p>
                       </div>
-                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full w-1/3 rounded-full bg-primary animate-indeterminate" />
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-track)]">
+                        <div className="h-full w-1/3 animate-indeterminate rounded-full bg-primary" />
                       </div>
                     </div>
                   )}
 
                   {/* 任务清单头部：只同步文档中的勾选项 */}
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-[11px] text-muted-foreground">任务清单</span>
-                    <button onClick={() => void syncTasks()} disabled={syncing || loading}
-                      className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-white/[0.06] hover:text-foreground disabled:opacity-50">
-                      <ListChecks className="size-3.5" />
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-muted-foreground">任务清单</span>
+                    <button
+                      type="button"
+                      onClick={() => void syncTasks()}
+                      disabled={syncing || loading}
+                      className="flex min-h-9 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 py-1 text-xs font-medium text-foreground transition hover:bg-foreground/[0.06] disabled:opacity-50"
+                    >
+                      <ListChecks className="size-3.5 text-primary" />
                       {syncing ? "同步中…" : "同步任务"}
                     </button>
                   </div>
 
                   {loading ? (
-                    <div className="flex justify-center py-10"><div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" /></div>
+                    <div className="flex justify-center py-10">
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    </div>
                   ) : tasks.length === 0 && !syncing ? (
-                    <p className="py-8 text-center text-xs text-muted-foreground">还没有任务，先在离线整理面板放入豆包结果，再点击“同步任务”</p>
+                    <p className="py-8 text-center text-xs leading-6 text-muted-foreground">
+                      还没有任务，可在计划文档的「## 任务安排」中写入任务项，再点击「同步任务」。
+                    </p>
                   ) : (
                     <div className="space-y-1">
                       {tasks.map((task) => {
                               const isToggling = toggling.has(task.id);
                               return (
-                                <div key={task.id} className="group/task flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-white/[0.03]">
+                                <div key={task.id} data-task-row data-task-status={task.status} className="group/task flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-white/[0.03]">
                                   {/* 勾选 */}
-                                  <button onClick={() => !isToggling && toggleTask(task)} disabled={isToggling}
+                                  <button data-dissolve-check onClick={(event) => {
+                                    if (isToggling) return;
+                                    const row = (event.currentTarget as HTMLElement).closest("[data-task-row]") as HTMLElement | null;
+                                    void toggleTask(task, row);
+                                  }} disabled={isToggling}
                                     className="shrink-0 mt-0.5 cursor-pointer disabled:opacity-50">
                                     {task.status === "done" ? (
                                       <CheckCircle className="h-4 w-4 text-primary" weight="fill" />
@@ -302,14 +356,18 @@ export function PlanDrawer({ plan, onClose, onRefresh, onPlanNameChange }: Props
                                   {/* 文字区域也可点击打勾 */}
                                   <div
                                     className="min-w-0 flex-1 cursor-pointer"
-                                    onClick={() => !isToggling && toggleTask(task)}
+                                    onClick={(event) => {
+                                      if (isToggling) return;
+                                      const row = (event.currentTarget as HTMLElement).closest("[data-task-row]") as HTMLElement | null;
+                                      void toggleTask(task, row);
+                                    }}
                                   >
-                                    <p className={`text-sm ${task.status === "skipped" ? "line-through text-muted-foreground/50" : task.status === "done" ? "text-muted-foreground" : "text-foreground"}`}>
+                                    <p data-dissolve-title className={`text-sm ${task.status === "skipped" ? "line-through text-muted-foreground/50" : task.status === "done" ? "text-muted-foreground" : "text-foreground"}`}>
                                       {task.title}
                                     </p>
                                     {task.category && (
                                       <div className="mt-0.5">
-                                        <span className="text-[10px] text-muted-foreground/60">{task.category === "study" ? "学习" : task.category === "project" ? "项目" : task.category === "review" ? "复习" : "练习"}</span>
+                                        <span data-dissolve-meta className="text-[10px] text-muted-foreground/60">{task.category === "study" ? "学习" : task.category === "project" ? "项目" : task.category === "review" ? "复习" : "练习"}</span>
                                       </div>
                                     )}
                                   </div>

@@ -17,15 +17,21 @@ import {
 export type { SceneType, SceneCopy };
 export { SCENE_COPY, DEFAULT_SCENE, SCENE_STORAGE_KEY, asSceneType, getSceneCopy };
 
+export const palettes = ["ocean", "books", "stars", "aurora", "mist", "khaki"] as const;
+export type Palette = typeof palettes[number];
+
+export function readPalette(value: string | null): Palette {
+  if (value === "rain-cabin" || value === "balloons") return "aurora";
+  return palettes.find((palette) => palette === value) ?? "ocean";
+}
+
 interface SceneContextValue {
   scene: SceneType;
   setScene: (scene: SceneType) => void;
   /** 当前场景的所有 UI 文案（标题 / slogan / 按钮 / toast 等，直接按语义字段读） */
   copy: SceneCopy;
-  palette: "blue" | "khaki" | "ocean";
-  setPalette: (palette: "blue" | "khaki" | "ocean") => void;
-  backgroundPaused: boolean;
-  setBackgroundPaused: (value: boolean) => void;
+  palette: Palette;
+  setPalette: (palette: Palette) => void;
 }
 
 const SceneContext = createContext<SceneContextValue | undefined>(undefined);
@@ -43,17 +49,16 @@ function applySceneToDOM(scene: SceneType) {
 
 export function SceneProvider({ children }: { children: ReactNode }) {
   const [scene, setSceneState] = useState<SceneType>(DEFAULT_SCENE);
-  const [palette, setPaletteState] = useState<"blue" | "khaki" | "ocean">("ocean");
-  const [backgroundPaused, setBackgroundPaused] = useState(false);
+  const [palette, setPaletteState] = useState<Palette>("ocean");
 
-  // 默认淡蓝色，卡其配色单独保存；保留原有场景切换接口。
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
         const raw = localStorage.getItem("learning-space-palette-v2");
-        const saved = raw === "khaki" || raw === "blue" ? raw : "ocean";
+        const saved = readPalette(raw);
+        if (raw && raw !== saved) localStorage.setItem("learning-space-palette-v2", saved);
         setPaletteState(saved); document.documentElement.dataset.palette = saved;
-      } catch { document.documentElement.dataset.palette = "blue"; }
+      } catch { document.documentElement.dataset.palette = "ocean"; }
       applySceneToDOM(DEFAULT_SCENE);
     }, 0);
     return () => clearTimeout(timer);
@@ -69,9 +74,10 @@ export function SceneProvider({ children }: { children: ReactNode }) {
   };
 
   const setPalette: SceneContextValue["setPalette"] = (value) => {
-    const next = value === "khaki" || value === "blue" ? value : "ocean";
+    const next = value;
     setPaletteState(next); document.documentElement.dataset.palette = next;
-    setScene(DEFAULT_SCENE);
+    setSceneState(DEFAULT_SCENE);
+    applySceneToDOM(DEFAULT_SCENE);
     try { localStorage.setItem("learning-space-palette-v2", next); } catch { /* Optional persistence. */ }
   };
   const copy = useMemo<SceneCopy>(() => palette === "khaki" && scene === "cloud"
@@ -79,7 +85,7 @@ export function SceneProvider({ children }: { children: ReactNode }) {
     : SCENE_COPY[scene], [scene, palette]);
 
   return (
-    <SceneContext.Provider value={{ scene, setScene, copy, palette, setPalette, backgroundPaused, setBackgroundPaused }}>
+    <SceneContext.Provider value={{ scene, setScene, copy, palette, setPalette }}>
       {children}
     </SceneContext.Provider>
   );

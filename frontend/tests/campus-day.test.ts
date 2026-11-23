@@ -38,6 +38,13 @@ test("a custom course outside the standard timetable is still displayed", () => 
   const extra = { ...course, period: "实践课", startTime: "12:30", endTime: "13:10" };
   assert.equal(getCampusDay(at("12:45:00"), [extra]).title, "实践课");
 });
+test("invalid imported duplicates never hide the real current course", () => {
+  const invalid = { ...course, weekday: 2, courseName: "第节", period: "第3节", startTime: "09:45", endTime: "10:30", classroom: null };
+  const valid = { ...invalid, courseName: "移动项目开发", classroom: "勤园21号楼103" };
+  const result = getCampusDay(at("10:11:00", "2026-11-17"), [invalid, valid]);
+  assert.equal(result.title, "第3节课");
+  assert.equal(result.detail, "移动项目开发 · 勤园21号楼103");
+});
 test("greetings change at dawn, lunch, evening and bedtime", () => {
   assert.equal(getDayGreeting(299).phase, "night");
   assert.equal(getDayGreeting(300).phase, "dawn");

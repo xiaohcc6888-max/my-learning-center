@@ -12,7 +12,6 @@ import {
   List,
   PencilSimple,
   Sliders,
-  Sparkle,
   Spinner,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -289,6 +288,14 @@ export function MarkdownStudio({
     }
   }, [renameValue, document.title, onRename]);
 
+  // 挂载工作室时通知 body 隐藏外部顶栏与悬浮伙伴，杜绝双层透传和遮挡
+  useEffect(() => {
+    window.document.body.classList.add("studio-active");
+    return () => {
+      window.document.body.classList.remove("studio-active");
+    };
+  }, []);
+
   // Ctrl/Cmd+S 立即保存
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -310,19 +317,21 @@ export function MarkdownStudio({
       {/* 顶栏独立保护（z-2）：14 高度的毛玻璃，避免顶栏文字和背景打架 */}
       <div className="studio-header-mask" aria-hidden />
 
-      {/* 顶栏：返回 + 标题 + （桌面=主题胶囊+tab组合）/（移动=tab+Sliders Popover）+ 保存状态 */}
+      {/* 顶栏：返回 + 标题 + 工具控制 + 保存状态（移动端高触控面积、标题留足宽度） */}
       <header
-        className="relative z-30 flex h-14 shrink-0 items-center gap-3 border-b border-foreground/8 px-3 text-foreground sm:px-4"
+        className="relative z-30 flex min-h-14 shrink-0 items-center gap-2 border-b border-foreground/10 px-2.5 py-1.5 text-foreground sm:gap-3 sm:px-4"
       >
         <button
           type="button"
           onClick={() => void handleBack()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:px-3.5"
+          aria-label={backLabel}
+          className="group inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:px-3.5"
         >
           <CaretLeft className="size-4 transition-transform group-hover:-translate-x-0.5" weight="bold" />
-          {backLabel}
+          <span className="hidden sm:inline">{backLabel}</span>
+          <span className="sm:hidden">返回</span>
         </button>
-        <div className="h-4 w-px shrink-0 bg-foreground/10" />
+        <div className="hidden h-4 w-px shrink-0 bg-foreground/12 sm:block" />
         <div className="min-w-0 flex-1">
           {renaming ? (
             <input
@@ -341,25 +350,25 @@ export function MarkdownStudio({
               type="button"
               onClick={startRename}
               disabled={!onRename}
-              className="group flex max-w-full items-center gap-1.5 text-left text-foreground"
+              className="group flex min-h-10 max-w-full items-center gap-1.5 text-left text-foreground"
             >
               <span className="truncate text-sm font-semibold leading-tight text-foreground">
                 {document.title}
               </span>
               {onRename && (
-                <PencilSimple className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                <PencilSimple className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
               )}
             </button>
           )}
         </div>
-        {/* 桌面端：顶栏中央胶囊 —— 预设套餐组 + 原有 tab 组合 */}
+        {/* 桌面端：顶栏中央工具组 */}
         <div className="hidden shrink-0 items-center gap-2 xl:flex">
           <PaletteSwitch />
-          <div className="flex items-center gap-0.5 rounded-full bg-foreground/[0.04] p-0.5">
+          <div className="flex items-center gap-0.5 rounded-full border border-border/60 bg-foreground/[0.04] p-0.5">
             <button
               type="button"
               onClick={() => setOutlineOpen((v) => !v)}
-              className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
+              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
                 outlineOpen ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
               }`}
             >
@@ -370,7 +379,7 @@ export function MarkdownStudio({
               <button
                 type="button"
                 onClick={() => setAiOpen((v) => !v)}
-                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
+                className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
                   aiOpen ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
                 }`}
               >
@@ -382,7 +391,7 @@ export function MarkdownStudio({
               <button
                 type="button"
                 onClick={() => setMode(mode === "split" ? "focus" : "split")}
-                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-200 ${
+                className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
                   mode === "focus" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
                 }`}
               >
@@ -393,38 +402,84 @@ export function MarkdownStudio({
           </div>
         </div>
 
-        {/* 移动端：顶栏右侧 Sliders Popover 承载主题工具组 */}
-        <div className="relative xl:hidden" ref={popoverRef}>
-          <button
-            type="button"
-            aria-label="编辑器设置"
-            onClick={() => setPopoverOpen((v) => !v)}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-foreground/10 bg-foreground/[0.04] px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
-          >
-            <Sliders className="size-4" />
-          </button>
-          {popoverOpen && (
-            <div className="absolute right-0 top-12 z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-foreground/12 bg-background/90 p-3 shadow-2xl backdrop-blur-lg">
-              <div className="flex flex-wrap items-center gap-3">
-                <PaletteSwitch />
-                <button type="button" onClick={() => setOutlineOpen((value) => !value)} className="hidden rounded-md border border-border px-3 py-2 text-xs text-foreground lg:inline-flex">目录</button>
-                {aiEnabled && <button type="button" onClick={() => setAiOpen((value) => !value)} className="hidden rounded-md border border-border px-3 py-2 text-xs text-foreground lg:inline-flex">整理</button>}
-                {!readOnly && <>
-                  <button type="button" onClick={() => setMode(mode === "split" ? "focus" : "split")} className="rounded-md border border-border px-3 py-2 text-xs text-foreground">
-                    {mode === "focus" ? "编辑模式" : "专注阅读"}
+        {/* 中小屏：收纳非高频工具到设置菜单，保持顶栏清爽 */}
+        <div className="flex shrink-0 items-center gap-1.5 xl:hidden">
+          <PaletteSwitch />
+          <div className="relative" ref={popoverRef}>
+            <button
+              type="button"
+              aria-label="编辑器设置"
+              aria-expanded={popoverOpen}
+              onClick={() => setPopoverOpen((v) => !v)}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-foreground/[0.04] text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground"
+            >
+              <Sliders className="size-4" />
+            </button>
+            {popoverOpen && (
+              <div className="absolute right-0 top-12 z-40 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border bg-[var(--surface-elevated)] p-3 text-foreground shadow-2xl backdrop-blur-2xl">
+                <p className="mb-2 px-1 text-xs font-semibold text-muted-foreground">工作台工具</p>
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOutlineOpen((value) => !value);
+                      setPopoverOpen(false);
+                    }}
+                    className="hidden min-h-10 items-center justify-between rounded-xl border border-border/70 px-3 py-2 text-xs font-medium text-foreground hover:bg-foreground/[0.05] lg:flex"
+                  >
+                    <span className="flex items-center gap-2"><List className="size-4 text-primary" />目录面板</span>
+                    <span className="text-muted-foreground">{outlineOpen ? "已显示" : "已隐藏"}</span>
                   </button>
-                  <button type="button" onClick={exportMarkdown} className="rounded-md border border-border px-3 py-2 text-xs text-foreground">导出</button>
-                </>}
+                  {aiEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAiOpen((value) => !value);
+                        setPopoverOpen(false);
+                      }}
+                      className="hidden min-h-10 items-center justify-between rounded-xl border border-border/70 px-3 py-2 text-xs font-medium text-foreground hover:bg-foreground/[0.05] lg:flex"
+                    >
+                      <span className="flex items-center gap-2"><ChatCircleText className="size-4 text-primary" />整理助手</span>
+                      <span className="text-muted-foreground">{aiOpen ? "已显示" : "已隐藏"}</span>
+                    </button>
+                  )}
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode(mode === "split" ? "focus" : "split");
+                          setPopoverOpen(false);
+                        }}
+                        className="flex min-h-10 items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-xs font-medium text-foreground hover:bg-foreground/[0.05]"
+                      >
+                        <Eye className="size-4 text-primary" />
+                        切换到{mode === "focus" ? "编辑模式" : "专注阅读"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          exportMarkdown();
+                          setPopoverOpen(false);
+                        }}
+                        className="flex min-h-10 items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-xs font-medium text-foreground hover:bg-foreground/[0.05]"
+                      >
+                        <DownloadSimple className="size-4 text-primary" />
+                        导出 Markdown 文件
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {!readOnly && (
           <button
             type="button"
             onClick={exportMarkdown}
-            className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-foreground/10 bg-foreground/[0.04] px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground sm:flex"
+            className="hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-foreground/[0.04] px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground sm:flex"
           >
             <DownloadSimple className="size-3.5" />
             导出
@@ -433,8 +488,8 @@ export function MarkdownStudio({
         {!readOnly && <SaveIndicator state={saveState} />}
       </header>
 
-      {/* 移动端 Tab 切换（桌面端隐藏） */}
-      <div className="flex shrink-0 border-b border-foreground/8 lg:hidden">
+      {/* 移动端 Tab 切换（桌面端隐藏，保证 44px 触控高度） */}
+      <div className="relative z-20 flex shrink-0 border-b border-foreground/10 lg:hidden">
         {(
           aiEnabled
             ? [
@@ -451,9 +506,9 @@ export function MarkdownStudio({
             key={tab.key}
             type="button"
             onClick={() => setMobileTab(tab.key as "outline" | "doc" | "ai")}
-            className={`flex-1 py-2 text-xs font-medium transition-colors ${
+            className={`flex min-h-11 flex-1 items-center justify-center text-xs font-medium transition-colors ${
               mobileTab === tab.key
-                ? "bg-primary/12 text-primary"
+                ? "border-b-2 border-primary bg-primary/10 font-semibold text-primary"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -485,8 +540,10 @@ export function MarkdownStudio({
           }
           if (key === "editor") {
             return (
-              <main
+              <div
                 key={key}
+                role="region"
+                aria-label="文档阅读与编辑区"
                 ref={(el) => {
                   panelElRefs.current["editor"] = el;
                 }}
@@ -504,7 +561,7 @@ export function MarkdownStudio({
                   readOnly={readOnly}
                   selectionActionEnabled={aiEnabled}
                 />
-              </main>
+              </div>
             );
           }
           return (

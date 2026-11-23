@@ -1,20 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Books,
   ArrowUpRight,
   FilePlus,
   FileText,
+  MagnifyingGlass,
   Plus,
-  Spinner,
   Trash,
   UploadSimple,
+  X,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface DocListItem {
   id: string;
@@ -40,11 +47,17 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [docs, setDocs] = useState(documents);
+  const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
-  const [indexingId, setIndexingId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DocListItem | null>(null);
   const dragDepth = useRef(0);
+
+  const filteredDocs = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) return docs;
+    return docs.filter((doc) => doc.title.toLowerCase().includes(trimmed));
+  }, [docs, query]);
 
   async function handleDrop(e: React.DragEvent) {
     e.preventDefault();
@@ -72,7 +85,7 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
       const data = await res.json();
       router.push(`/docs/${data.document.id}`);
     } catch {
-      toast.error("创建失败");
+      toast.error("创建失败，请稍后重试");
     } finally {
       setCreating(false);
     }
@@ -88,165 +101,200 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
       });
       if (!res.ok) throw new Error();
       const data = await res.json();
-      toast.success("已导入");
+      toast.success("文档已导入");
       router.push(`/docs/${data.document.id}`);
     } catch {
-      toast.error("导入失败");
+      toast.error("导入失败，请确认文件为 UTF-8 编码");
     }
   }
 
-  async function removeDocument(id: string, title: string) {
+  async function removeDocument(id: string) {
     try {
       const res = await fetch(`/api/documents/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
       setDocs((prev) => prev.filter((d) => d.id !== id));
-      toast.success("已删除");
+      toast.success("文档已删除");
       setDeleteTarget(null);
     } catch {
-      toast.error("删除失败");
-    }
-  }
-
-  async function addToKnowledge(doc: DocListItem) {
-    setIndexingId(doc.id);
-    try {
-      const res = await fetch(`/api/documents/${doc.id}`);
-      if (!res.ok) throw new Error("读取失败");
-      const data = (await res.json()) as {
-        document?: { content?: string };
-      };
-      const content = data.document?.content ?? "";
-      if (content.trim().length < 10) {
-        toast.error("文档内容太短，无法加入知识库");
-        return;
-      }
-
-      const sourceName = `${doc.title}.md`;
-      // Index replacement must be atomic on the backend. A failed upload must keep old chunks.
-      const form = new FormData();
-      form.append(
-        "file",
-        new File([content], sourceName, { type: "text/markdown" })
-      );
-      const kbRes = await fetch("/api/knowledge/documents", {
-        method: "POST",
-        body: form,
-      });
-      const kbData = (await kbRes.json().catch(() => null)) as {
-        chunks?: number;
-        error?: string;
-      } | null;
-      if (!kbRes.ok) throw new Error(kbData?.error ?? "加入失败");
-
-      toast.success(`已加入知识库（${kbData?.chunks ?? 0} 个分片）`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "加入知识库失败");
-    } finally {
-      setIndexingId(null);
+      toast.error("删除失败，请稍后重试");
     }
   }
 
   return (
     <div
       className="relative"
-      onDragEnter={(e) => { e.preventDefault(); dragDepth.current++; setDragging(true); }}
-      onDragOver={(e) => { e.preventDefault(); }}
-      onDragLeave={(e) => { e.preventDefault(); dragDepth.current--; if (dragDepth.current <= 0) setDragging(false); }}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        dragDepth.current++;
+        setDragging(true);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        dragDepth.current--;
+        if (dragDepth.current <= 0) setDragging(false);
+      }}
       onDrop={handleDrop}
     >
-      {/* 操作栏 */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={createDocument}
-          disabled={creating}
-          className="flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
-        >
-          <Plus className="size-4" weight="bold" />
-          {creating ? "创建中…" : "新建文档"}
-        </button>
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="flex h-9 items-center gap-1.5 rounded-md border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-foreground transition hover:bg-white/[0.08]"
-        >
-          <UploadSimple className="size-4" />
-          导入 .md
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".md,.markdown,.txt"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void importFile(file);
-            e.target.value = "";
-          }}
-        />
-        <span className="ml-auto text-xs text-white/34">{docs.length} 篇</span>
+      {/* 操作栏：新建 + 导入 + 标题检索 + 计数 */}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={createDocument}
+            disabled={creating}
+            className="flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:opacity-50 sm:text-[13px]"
+          >
+            <Plus className="size-4" weight="bold" />
+            {creating ? "创建中…" : "新建文档"}
+          </button>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-[var(--surface-panel-bg)] px-3.5 text-xs font-medium text-foreground shadow-xs backdrop-blur-xl transition hover:border-primary/40 hover:bg-foreground/[0.06] sm:text-[13px]"
+          >
+            <UploadSimple className="size-4 text-primary" />
+            导入文件
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".md,.markdown,.txt"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void importFile(file);
+              e.target.value = "";
+            }}
+          />
+        </div>
+
+        <div className="flex flex-1 items-center gap-2.5 sm:justify-end">
+          {docs.length > 0 && (
+            <div className="relative flex-1 sm:max-w-xs">
+              <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                role="searchbox"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="搜索文档标题…"
+                aria-label="搜索文档标题"
+                className="h-10 w-full rounded-xl border border-border bg-[var(--surface-panel-bg)] pl-9 pr-8 text-sm text-foreground outline-none backdrop-blur-xl placeholder:text-muted-foreground focus:border-primary/60 sm:text-[13px]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="清除搜索"
+                  className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+          <span className="shrink-0 rounded-full border border-border/70 bg-[var(--surface-panel-bg)] px-3 py-1.5 text-xs font-medium tabular-nums text-foreground backdrop-blur-xl">
+            共 {docs.length} 篇
+          </span>
+        </div>
       </div>
 
-      {/* 文档网格 */}
-      {docs.length === 0 ? (
-        <div className="mt-6 flex min-h-64 flex-col items-center justify-center border border-dashed border-white/16 bg-black/10 px-5 text-center">
-          <FileText className="size-8 text-primary" weight="duotone" />
-          <h2 className="mt-4 text-base font-medium text-white">还没有文档</h2>
+      {/* 知识库索引状态诚实提示（避免误导用户点击必然 503 的入口） */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-[var(--surface-panel-bg)] px-4 py-2.5 text-xs text-muted-foreground backdrop-blur-xl">
+        <span>支持拖入 `.md` / `.markdown` / `.txt` 文件直接导入阅读与编辑。</span>
+        <span className="rounded-full border border-border bg-foreground/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+          向量知识库索引 · 开发中
+        </span>
+      </div>
 
+      {/* 文档列表 / 空状态 */}
+      {docs.length === 0 ? (
+        <div className="product-panel mt-4 flex min-h-68 flex-col items-center justify-center border-dashed px-6 py-10 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+            <FileText className="size-6" weight="duotone" />
+          </span>
+          <h2 className="mt-4 text-base font-semibold text-foreground">还没有学习文档</h2>
+          <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">
+            新建一篇课堂笔记，或将本地的 Markdown / 文本文件拖到这里开始整理。
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={createDocument}
+              disabled={creating}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
+            >
+              <Plus className="size-4" weight="bold" />
+              新建第一篇文档
+            </button>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-foreground/[0.04] px-4 text-xs font-medium text-foreground transition hover:bg-foreground/[0.08]"
+            >
+              <UploadSimple className="size-4 text-primary" />
+              导入本地文件
+            </button>
+          </div>
+        </div>
+      ) : filteredDocs.length === 0 ? (
+        <div className="product-panel flex min-h-44 flex-col items-center justify-center px-6 py-10 text-center">
+          <p className="text-sm font-medium text-foreground">没有找到标题包含“{query}”的文档</p>
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="mt-3 text-xs font-medium text-primary underline-offset-4 hover:underline"
+          >
+            查看全部 {docs.length} 篇文档
+          </button>
         </div>
       ) : (
-        <section className="overflow-hidden rounded-lg border border-white/9 bg-[var(--surface-panel-bg)] backdrop-blur-xl" aria-label="文档列表">
-          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_9rem] border-b border-white/8 px-4 py-2.5 text-[10px] uppercase text-white/28 md:grid">
-            <span>文档</span>
+        <section
+          className="product-panel overflow-hidden"
+          aria-label="文档列表"
+        >
+          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_8rem] border-b border-border/70 px-5 py-3 text-xs font-semibold text-muted-foreground md:grid">
+            <span>文档名称</span>
             <span>最后更新</span>
             <span className="text-right">操作</span>
           </div>
-          {docs.map((doc) => (
+          {filteredDocs.map((doc) => (
             <article
               key={doc.id}
               onClick={() => router.push(`/docs/${doc.id}`)}
-              className="group grid min-h-20 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-white/7 px-4 py-3.5 transition-colors last:border-b-0 hover:bg-white/[0.035] md:grid-cols-[minmax(0,1fr)_10rem_9rem]"
+              className="group grid min-h-20 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/50 px-4 py-3.5 transition-colors last:border-b-0 hover:bg-foreground/[0.04] sm:px-5 md:grid-cols-[minmax(0,1fr)_10rem_8rem]"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-primary/14 bg-primary/7 text-primary transition group-hover:border-primary/28">
-                  <FilePlus className="size-4" weight="fill" />
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary transition group-hover:border-primary/40">
+                  <FilePlus className="size-5" weight="duotone" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">{doc.title}</p>
-                  <p className="mt-1 text-[11px] text-white/30 md:hidden">{formatTime(doc.updatedAt)}</p>
+                  <p className="truncate text-sm font-semibold text-foreground">{doc.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground md:hidden">{formatTime(doc.updatedAt)}</p>
                 </div>
               </div>
-              <p className="hidden text-xs text-white/36 md:block">{formatTime(doc.updatedAt)}</p>
-              <div className="flex items-center justify-end gap-0.5">
-                  <button
-                    type="button"
-                    aria-label="加入知识库"
-                    title="加入知识库（便于后续整理）"
-                    disabled={indexingId === doc.id}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void addToKnowledge(doc);
-                    }}
-                    className="flex size-8 items-center justify-center rounded-md text-white/28 transition hover:bg-white/8 hover:text-primary disabled:opacity-50"
-                  >
-                    {indexingId === doc.id ? (
-                      <Spinner className="size-4 animate-spin" />
-                    ) : (
-                      <Books className="size-4" weight="fill" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="删除文档"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget(doc);
-                    }}
-                    className="flex size-8 items-center justify-center rounded-md text-white/28 transition hover:bg-white/8 hover:text-red-300"
-                  >
-                    <Trash className="size-4" />
-                  </button>
-                <ArrowUpRight className="ml-1 size-4 text-white/20 transition group-hover:text-primary" />
+              <p className="hidden text-xs font-medium text-muted-foreground md:block">{formatTime(doc.updatedAt)}</p>
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  aria-label={`删除文档：${doc.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteTarget(doc);
+                  }}
+                  className="flex size-11 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-rose-500/12 hover:text-[var(--status-danger)] sm:size-9"
+                >
+                  <Trash className="size-4" />
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition group-hover:bg-primary/10 group-hover:text-primary"
+                >
+                  <ArrowUpRight className="size-4" weight="bold" />
+                </span>
               </div>
             </article>
           ))}
@@ -255,24 +303,29 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
 
       {/* 拖拽导入遮罩 */}
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="rounded-xl border-2 border-dashed border-primary/60 bg-[#0a1a15]/90 px-10 py-8 text-center">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm">
+          <div className="rounded-2xl border-2 border-dashed border-primary/70 bg-[var(--surface-elevated)] px-10 py-8 text-center text-foreground shadow-2xl">
             <UploadSimple className="mx-auto mb-3 size-8 text-primary" />
-            <p className="text-sm font-medium text-white">松开以导入文档</p>
-            <p className="mt-1 text-xs text-white/45">支持 .md .markdown .txt</p>
+            <p className="text-sm font-semibold text-foreground">松开即可导入文档</p>
+            <p className="mt-1 text-xs text-muted-foreground">支持 .md、.markdown、.txt（UTF-8 编码）</p>
           </div>
         </div>
       )}
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="border border-white/12 bg-background/96 text-white backdrop-blur-2xl">
+        <DialogContent className="border border-border bg-[var(--surface-elevated)] text-foreground backdrop-blur-2xl">
           <DialogHeader>
             <DialogTitle>删除这篇文档？</DialogTitle>
             <DialogDescription>“{deleteTarget?.title}”删除后无法恢复。</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteTarget(null)}>取消</Button>
-            <Button variant="destructive" onClick={() => deleteTarget && void removeDocument(deleteTarget.id, deleteTarget.title)}>确认删除</Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteTarget && void removeDocument(deleteTarget.id)}
+            >
+              确认删除
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

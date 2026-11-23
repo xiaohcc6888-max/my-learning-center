@@ -3,8 +3,10 @@
 // ============================================================
 import { requireAuth } from "@/lib/auth-utils";
 import { TopNav } from "@/components/layout/top-nav";
+import { RouteTransitionStage } from "@/components/layout/route-transition-stage";
 import { DailyAgentCheck } from "@/components/dashboard/daily-agent-check";
 import { LearningBackdrop } from "@/components/campus/learning-backdrop";
+import { LearningCompanion } from "@/components/companion/learning-companion";
 
 export default async function DashboardLayout({
   children,
@@ -18,8 +20,9 @@ export default async function DashboardLayout({
       <LearningBackdrop />
         <TopNav user={user} />
         <main className="relative flex flex-1 flex-col px-0 py-0">
-          {children}
+          <RouteTransitionStage>{children}</RouteTransitionStage>
         </main>
+        <LearningCompanion user={user} />
       <DailyAgentCheck />
     </div>
   );

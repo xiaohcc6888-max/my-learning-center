@@ -62,7 +62,7 @@ export function AiChatPanel({
   starterPrompt,
 }: AiChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(autoFocus ? starterPrompt ?? "" : "");
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(!!storageKey);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -139,11 +139,10 @@ export function AiChatPanel({
   // 从「新建计划」进入（autoFocus）→ 预填引导语并聚焦输入框
   useEffect(() => {
     if (!autoFocus) return;
-    if (starterPrompt) setInput(starterPrompt);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => inputRef.current?.focus());
     });
-  }, [autoFocus, starterPrompt]);
+  }, [autoFocus]);
 
   // 记录用户是否贴底：AI 生成时上滑查看历史不被拉回，只有贴近底部才自动跟随
   useEffect(() => {
@@ -320,22 +319,22 @@ export function AiChatPanel({
             <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Sparkle className="size-6" weight="duotone" />
             </div>
-            <p className="mt-4 text-[13px] font-medium text-foreground">
-              {context ? "让我帮你改这篇文档" : "有什么想问的？"}
+            <p className="mt-4 text-sm font-semibold text-foreground">
+              {context ? "让我帮你一起梳理这篇文档" : "有什么想一起探讨的？"}
             </p>
             <p className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
               {context
-                ? "可以直接说“把目标改得更具体”或“加一个任务”，我会直接修改文档，改完可以 Ctrl+Z 撤销。"
-                : "我可以解答学习问题、帮你制定计划。"}
+                ? "可以直接说“把目标写得更具体”或“补充本周任务建议”，我会给出整理后的建议内容供你参考和采用。"
+                : "我可以解答学习疑问、协助梳理知识结构与学习计划。"}
             </p>
             {context && (
-              <div className="mt-4 flex w-full flex-col gap-1.5">
+              <div className="mt-4 flex w-full flex-col gap-2">
                 {QUICK_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => setInput(prompt)}
-                    className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+                    className="rounded-xl border border-border bg-foreground/[0.03] px-3.5 py-2.5 text-left text-xs font-medium text-foreground/85 transition-colors hover:border-primary/40 hover:bg-primary/8 hover:text-foreground"
                   >
                     {prompt}
                   </button>
@@ -368,7 +367,7 @@ export function AiChatPanel({
             </button>
           </div>
         )}
-        <div className="flex items-end gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 transition-colors focus-within:border-primary/40">
+        <div className="flex items-end gap-2 rounded-xl border border-border bg-foreground/[0.04] px-3 py-2 transition-colors focus-within:border-primary/50">
           <textarea
             ref={inputRef}
             value={input}
@@ -384,14 +383,15 @@ export function AiChatPanel({
               }
             }}
             rows={1}
-            placeholder="让 AI 阅读并修改这篇文档…"
-            className="no-scrollbar max-h-[90px] min-h-5 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
+            placeholder="向 AI 提问、梳理思路或获取修改建议…"
+            className="no-scrollbar max-h-[90px] min-h-6 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent py-1 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
           />
           <button
+            type="button"
             onClick={loading ? stop : () => void send()}
             disabled={!loading && !input.trim()}
-            aria-label={loading ? "停止" : "发送"}
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40"
+            aria-label={loading ? "停止回复" : "发送消息"}
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40"
           >
             {loading ? (
               <Stop className="size-4" weight="fill" />
@@ -400,8 +400,8 @@ export function AiChatPanel({
             )}
           </button>
         </div>
-        <p className="mt-1.5 text-center text-[10px] text-muted-foreground/50">
-          框选文字后点「问 AI」可引用到对话
+        <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+          框选文档文字后点击「问 AI」，可自动引用到对话
         </p>
       </div>
 

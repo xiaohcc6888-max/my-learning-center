@@ -45,6 +45,7 @@ export default async function PlanStudioPage({
       planId={plan.id}
       title={plan.name}
       initialContent={content}
+      initialUpdatedAt={plan.updatedAt.toISOString()}
       autoFocusAi={focusAi === "1"}
     />
   );

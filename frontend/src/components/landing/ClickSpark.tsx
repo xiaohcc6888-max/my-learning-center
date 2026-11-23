@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect, useCallback, useState } from "react";
+import { useRef, useEffect, useCallback } from "react";
 
 interface Spark {
   x: number;
@@ -40,23 +40,8 @@ export default function ClickSpark({
 }: ClickSparkProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sparksRef = useRef<Spark[]>([]);
-  const startTimeRef = useRef<number | null>(null);
-
-  // 未传 sparkColor → 订阅 CSS 变量（场景切换时自动变色）
-  const [autoColor, setAutoColor] = useState<string>("hsl(var(--primary))");
-  useEffect(() => {
-    if (sparkColor !== undefined) return;
-    setAutoColor(readThemePrimary());
-    const mo = new MutationObserver(() => setAutoColor(readThemePrimary()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-scene", "class"] });
-    window.addEventListener("theme-changed" as any, () => setAutoColor(readThemePrimary()));
-    return () => {
-      mo.disconnect();
-      window.removeEventListener("theme-changed" as any, () => setAutoColor(readThemePrimary()));
-    };
-  }, [sparkColor]);
-
-  const effectiveColor = sparkColor ?? autoColor;
+  const startAnimation = useRef<(() => void) | null>(null);
+  const color = useRef("");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -113,12 +98,10 @@ export default function ClickSpark({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    let animationId: number;
+    let animationId = 0;
 
     const draw = (timestamp: number) => {
-      if (!startTimeRef.current) {
-        startTimeRef.current = timestamp;
-      }
+      animationId = 0;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       sparksRef.current = sparksRef.current.filter((spark) => {
@@ -138,7 +121,7 @@ export default function ClickSpark({
         const x2 = spark.x + (distance + lineLength) * Math.cos(spark.angle);
         const y2 = spark.y + (distance + lineLength) * Math.sin(spark.angle);
 
-        ctx.strokeStyle = effectiveColor;
+        ctx.strokeStyle = color.current;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
@@ -148,15 +131,18 @@ export default function ClickSpark({
         return true;
       });
 
-      animationId = requestAnimationFrame(draw);
+      if (sparksRef.current.length) animationId = requestAnimationFrame(draw);
     };
 
-    animationId = requestAnimationFrame(draw);
+    startAnimation.current = () => {
+      if (!animationId) animationId = requestAnimationFrame(draw);
+    };
 
     return () => {
+      startAnimation.current = null;
       cancelAnimationFrame(animationId);
     };
-  }, [effectiveColor, sparkSize, sparkRadius, sparkCount, duration, easeFunc, extraScale]);
+  }, [sparkSize, sparkRadius, duration, easeFunc, extraScale]);
 
   const handleClick = (e: React.MouseEvent) => {
     const canvas = canvasRef.current;
@@ -165,6 +151,8 @@ export default function ClickSpark({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    color.current = sparkColor ?? readThemePrimary();
     const now = performance.now();
     const newSparks = Array.from({ length: sparkCount }, (_, i) => ({
       x,
@@ -174,6 +162,7 @@ export default function ClickSpark({
     }));
 
     sparksRef.current.push(...newSparks);
+    startAnimation.current?.();
   };
 
   return (

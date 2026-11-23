@@ -7,7 +7,6 @@ import {
   CaretLeft,
   ChatsCircle,
   Files,
-  Leaf,
   MagicWand,
   PaperPlaneTilt,
   Plus,
@@ -17,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { MessageBubble } from "@/components/ai/message-bubble";
+import { PaletteSwitch } from "@/components/campus/palette-switch";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -218,109 +218,241 @@ export function RainforestExplorer({ initialPlanner = false }: { initialPlanner?
   }
 
   return (
-    <div className="rainforest-workbench--page w-full text-white">
+    <div className="rainforest-workbench--page w-full text-foreground">
       <aside className={cn("rainforest-panel rainforest-panel--left", mobilePanel !== "history" && "rainforest-panel--mobile-hidden")}>
-            <div className="flex h-16 items-center gap-3 border-b border-white/10 px-4">
-              <div className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground"><Sparkle weight="fill" /></div>
-              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{explorerTitle}</p><p className="text-[11px] text-white/46">{explorerSubtitle}</p></div>
-            </div>
-            <div className="p-3">
-              <Button onClick={startNewConversation} className="w-full justify-start bg-white/8 text-white hover:bg-white/14" variant="ghost">
-                <Plus weight="bold" /> 新对话
-              </Button>
-            </div>
-            <div className="px-3 pb-2"><p className="px-2 text-[11px] font-medium text-white/38">快速开始</p></div>
-            <div className="space-y-1 px-3">
-              {quickPrompts.map((item) => (
-                <button key={item.label} onClick={() => applyPrompt(item.prompt)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-white/66 transition hover:bg-white/7 hover:text-white">
-                  <MagicWand className="size-4 text-primary" />{item.label}
+        <div className="flex h-16 items-center gap-3 border-b border-border/70 px-4">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+            <Sparkle className="size-4" weight="fill" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-foreground">{explorerTitle}</p>
+            <p className="truncate text-xs text-muted-foreground">{explorerSubtitle}</p>
+          </div>
+        </div>
+        <div className="p-3">
+          <Button
+            onClick={startNewConversation}
+            className="h-10 w-full justify-start gap-2 rounded-xl border border-border bg-foreground/[0.04] text-foreground hover:bg-foreground/[0.08]"
+            variant="ghost"
+          >
+            <Plus weight="bold" /> 新建对话
+          </Button>
+        </div>
+        <div className="px-3 pb-2">
+          <p className="px-2 text-xs font-semibold text-muted-foreground">快速开始</p>
+        </div>
+        <div className="space-y-1 px-3">
+          {quickPrompts.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => applyPrompt(item.prompt)}
+              className="flex min-h-10 w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-foreground/85 transition hover:bg-foreground/[0.06] hover:text-foreground"
+            >
+              <MagicWand className="size-4 shrink-0 text-primary" />
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center justify-between px-5 pb-2">
+          <p className="text-xs font-semibold text-muted-foreground">最近对话</p>
+          <span className="text-xs tabular-nums text-muted-foreground">{conversations.length}</span>
+        </div>
+        <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          {conversations.length === 0 ? (
+            <p className="px-2 py-6 text-center text-xs text-muted-foreground">暂无历史对话</p>
+          ) : (
+            conversations.map((conversation) => (
+              <div
+                key={conversation.id}
+                className={cn(
+                  "group mb-1 flex items-center rounded-xl transition-colors",
+                  activeId === conversation.id ? "bg-primary/12" : "hover:bg-foreground/[0.05]",
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => loadConversation(conversation.id)}
+                  className="min-w-0 flex-1 px-3 py-2 text-left"
+                >
+                  <p className={cn("truncate text-xs font-medium", activeId === conversation.id ? "text-primary" : "text-foreground")}>
+                    {conversation.title}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">{timeAgo(conversation.updatedAt)}</p>
                 </button>
-              ))}
-            </div>
-            <div className="mt-4 flex items-center justify-between px-5 pb-2"><p className="text-[11px] font-medium text-white/38">最近对话</p><span className="text-[10px] text-white/30">{conversations.length}</span></div>
-            <div className="min-h-0 flex-1 overflow-y-auto thin-scrollbar px-3 pb-4">
-              {conversations.map((conversation) => (
-                <div key={conversation.id} className={cn("group flex items-center rounded-md", activeId === conversation.id ? "bg-white/10" : "hover:bg-white/6")}>
-                  <button onClick={() => loadConversation(conversation.id)} className="min-w-0 flex-1 px-2.5 py-2 text-left">
-                    <p className="truncate text-xs text-white/78">{conversation.title}</p><p className="mt-0.5 text-[10px] text-white/30">{timeAgo(conversation.updatedAt)}</p>
-                  </button>
-                  <Tooltip>
-                    <TooltipTrigger render={
-                      <button onClick={() => deleteConversation(conversation.id)} aria-label="删除对话" className="mr-1 hidden size-7 items-center justify-center rounded text-white/36 hover:bg-white/10 hover:text-red-300 group-hover:flex" />
-                    }>
-                      <Trash />
-                    </TooltipTrigger>
-                    <TooltipContent>删除对话</TooltipContent>
-                  </Tooltip>
-                </div>
-              ))}
-            </div>
-          </aside>
-
-          <section className={cn("rainforest-panel rainforest-panel--center", mobilePanel !== "chat" && "rainforest-panel--mobile-hidden")}>
-            <header className="flex h-16 items-center justify-between border-b border-white/10 px-4 sm:px-5">
-              <div className="flex items-center gap-3">
                 <Tooltip>
-                  <TooltipTrigger render={
-                    <button onClick={() => router.back()} aria-label="返回" className="flex size-8 items-center justify-center rounded-md text-white/60 transition hover:bg-white/10 hover:text-white" />
-                  }>
-                    <CaretLeft className="size-5" weight="bold" />
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        onClick={() => deleteConversation(conversation.id)}
+                        aria-label={`删除对话：${conversation.title}`}
+                        className="mr-1.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition hover:bg-rose-500/12 hover:text-[var(--status-danger)] group-hover:opacity-100 focus-visible:opacity-100"
+                      />
+                    }
+                  >
+                    <Trash className="size-3.5" />
                   </TooltipTrigger>
-                  <TooltipContent>返回</TooltipContent>
+                  <TooltipContent>删除对话</TooltipContent>
                 </Tooltip>
-                <div><p className="text-sm font-semibold">学习对话</p><p className="text-[11px] text-white/40">询问、复盘与深入理解</p></div>
               </div>
-            </header>
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto thin-scrollbar px-4 py-5 sm:px-7">
-              {messages.length === 0 ? (
-                <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
-                  <div className="relative flex size-14 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary"><Sparkle className="size-6" weight="fill" /></div>
-                  <h2 className="mt-5 text-xl font-semibold">今天想探索什么？</h2>
-                  <p className="mt-2 max-w-md text-sm leading-6 text-white/48">我可以和你讨论知识，也可以读取学习节奏并创建可执行的计划草案。</p>
-                  <div className="mt-6 grid w-full gap-2 sm:grid-cols-3">
-                    {quickPrompts.map((item) => <button key={item.label} onClick={() => applyPrompt(item.prompt)} className="rounded-md border border-white/10 bg-white/4 px-3 py-3 text-xs text-white/66 transition hover:border-primary/35 hover:bg-primary/7 hover:text-white">{item.label}</button>)}
-                  </div>
-                </div>
-              ) : (
-                <div className="mx-auto max-w-3xl space-y-5">{messages.map((message) => <MessageBubble key={message.id} message={message} />)}<div ref={bottomRef} /></div>
-              )}
-            </div>
-            <div className="border-t border-white/10 bg-black/10 p-3 sm:p-4">
-              <div className="mx-auto max-w-3xl rounded-lg border border-white/12 bg-white/6 p-2 focus-within:border-primary/42">
-                <Textarea ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="问一个问题，或说说你卡在哪里…" className="min-h-16 max-h-40 resize-none overflow-y-auto border-0 bg-transparent px-2 shadow-none focus-visible:ring-0" disabled={loading} />
-                <div className="flex items-center justify-end gap-1 pt-1">
-                  <Tooltip>
-                    <TooltipTrigger render={
-                      <button onClick={() => setDeepThink((value) => !value)} aria-label="深度思考" className={cn("flex size-8 items-center justify-center rounded-md", deepThink ? "bg-primary/16 text-primary" : "text-white/40 hover:bg-white/8")} />
-                    }>
-                      <Brain weight={deepThink ? "fill" : "regular"} />
-                    </TooltipTrigger>
-                    <TooltipContent>深度思考</TooltipContent>
-                  </Tooltip>
-                  <Button size="icon" onClick={loading ? stopMessage : sendMessage} disabled={!loading && !input.trim()} className="size-8 bg-primary text-primary-foreground hover:bg-primary/90">{loading ? <Stop weight="fill" /> : <PaperPlaneTilt weight="fill" />}</Button>
-                </div>
-              </div>
-            </div>
-          </section>
+            ))
+          )}
+        </div>
+      </aside>
 
-          <aside className={cn("rainforest-panel rainforest-panel--right", mobilePanel !== "knowledge" && "rainforest-panel--mobile-hidden")}>
-            {/* ── 右面板：知识库（计划生成直接在对话里和 AI 说） ── */}
-            <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-              <div className="flex items-center gap-2">
-                <Files className="size-4 text-white/60" />
-                <span className="text-sm font-semibold">知识库</span>
+      <main className={cn("rainforest-panel rainforest-panel--center", mobilePanel !== "chat" && "rainforest-panel--mobile-hidden")}>
+        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border/70 px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => router.back()}
+                    aria-label="返回上一页"
+                    className="flex size-10 items-center justify-center rounded-xl border border-border/70 bg-foreground/[0.04] text-foreground transition hover:bg-foreground/[0.08]"
+                  />
+                }
+              >
+                <CaretLeft className="size-4" weight="bold" />
+              </TooltipTrigger>
+              <TooltipContent>返回</TooltipContent>
+            </Tooltip>
+            <div>
+              <h1 className="text-sm font-semibold text-foreground">学习对话</h1>
+              <p className="text-xs text-muted-foreground">基于当前课表、待办与计划提供建议</p>
+            </div>
+          </div>
+          <PaletteSwitch />
+        </header>
+        <div ref={scrollRef} className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-7">
+          {messages.length === 0 ? (
+            <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
+              <div className="relative flex size-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/12 text-primary">
+                <Sparkle className="size-6" weight="fill" />
+              </div>
+              <h2 className="mt-5 text-xl font-semibold text-foreground">今天想一起整理什么？</h2>
+              <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+                我可以结合你的课表与任务进度，协助梳理知识点、复盘节奏或草拟可执行的学习计划。
+              </p>
+              <div className="mt-6 grid w-full gap-2.5 sm:grid-cols-3">
+                {quickPrompts.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => applyPrompt(item.prompt)}
+                    className="min-h-11 rounded-xl border border-border bg-[var(--surface-panel-bg)] px-3.5 py-3 text-xs font-medium text-foreground shadow-xs transition hover:-translate-y-0.5 hover:border-primary/45 hover:text-primary"
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto thin-scrollbar" key="knowledge">
-              <div className="rainforest-panel-content">
-                <KnowledgeBase />
+          ) : (
+            <div className="mx-auto max-w-3xl space-y-5">
+              {messages.map((message) => (
+                <MessageBubble key={message.id} message={message} />
+              ))}
+              <div ref={bottomRef} />
+            </div>
+          )}
+        </div>
+        <div className="border-t border-border/70 bg-[var(--surface-elevated)]/65 p-3 backdrop-blur-xl sm:p-4">
+          <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-[var(--surface-elevated)] p-2 shadow-sm transition-colors focus-within:border-primary/55">
+            <Textarea
+              ref={inputRef}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void sendMessage();
+                }
+              }}
+              placeholder="输入学习问题，或说说你当前卡在哪里…"
+              aria-label="输入学习问题"
+              className="max-h-40 min-h-16 resize-none overflow-y-auto border-0 bg-transparent px-2.5 text-sm text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
+              disabled={loading}
+            />
+            <div className="flex items-center justify-between gap-2 px-1 pt-1">
+              <span className="text-xs text-muted-foreground">不提供联网检索，仅结合当前学习记录回答</span>
+              <div className="flex items-center gap-1.5">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        onClick={() => setDeepThink((value) => !value)}
+                        aria-label={deepThink ? "关闭深度思考" : "开启深度思考"}
+                        aria-pressed={deepThink}
+                        className={cn(
+                          "flex size-9 items-center justify-center rounded-xl transition",
+                          deepThink
+                            ? "bg-primary/15 text-primary"
+                            : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+                        )}
+                      />
+                    }
+                  >
+                    <Brain className="size-4" weight={deepThink ? "fill" : "regular"} />
+                  </TooltipTrigger>
+                  <TooltipContent>深度思考模式</TooltipContent>
+                </Tooltip>
+                <Button
+                  size="icon"
+                  aria-label={loading ? "停止回复" : "发送消息"}
+                  onClick={loading ? stopMessage : sendMessage}
+                  disabled={!loading && !input.trim()}
+                  className="size-9 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  {loading ? <Stop weight="fill" /> : <PaperPlaneTilt weight="fill" />}
+                </Button>
               </div>
             </div>
-          </aside>
+          </div>
+        </div>
+      </main>
 
-          <nav className="rainforest-mobile-nav lg:hidden">
-            {([{ key: "history", label: "记录", icon: ChatsCircle }, { key: "chat", label: "探索", icon: Sparkle }, { key: "knowledge", label: "知识库", icon: Files }] as const).map((item) => <button key={item.key} onClick={() => setMobilePanel(item.key)} className={cn(mobilePanel === item.key && "text-primary")}><item.icon weight={mobilePanel === item.key ? "fill" : "regular"} /><span>{item.label}</span></button>)}
-          </nav>
+      <aside className={cn("rainforest-panel rainforest-panel--right", mobilePanel !== "knowledge" && "rainforest-panel--mobile-hidden")}>
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/70 px-4">
+          <div className="flex items-center gap-2">
+            <Files className="size-4 text-primary" weight="duotone" />
+            <span className="text-sm font-semibold text-foreground">知识库</span>
+          </div>
+          <span className="rounded-full border border-border bg-foreground/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            只读预览
+          </span>
+        </div>
+        <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto" key="knowledge">
+          <div className="rainforest-panel-content">
+            <KnowledgeBase />
+          </div>
+        </div>
+      </aside>
+
+      <nav aria-label="助手面板切换" className="rainforest-mobile-nav lg:hidden">
+        {(
+          [
+            { key: "history", label: "记录", icon: ChatsCircle },
+            { key: "chat", label: "对话", icon: Sparkle },
+            { key: "knowledge", label: "知识库", icon: Files },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setMobilePanel(item.key)}
+            className={cn(
+              "font-medium transition-colors",
+              mobilePanel === item.key ? "!text-primary font-semibold" : "!text-muted-foreground",
+            )}
+          >
+            <item.icon weight={mobilePanel === item.key ? "fill" : "regular"} />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

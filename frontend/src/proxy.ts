@@ -19,7 +19,10 @@ export function proxy(request: NextRequest) {
   if (!sessionCookie && !bearerToken) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(loginUrl);
+    const response = NextResponse.redirect(loginUrl);
+    response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    response.headers.set("Vary", "Cookie");
+    return response;
   }
   return NextResponse.next();
 }

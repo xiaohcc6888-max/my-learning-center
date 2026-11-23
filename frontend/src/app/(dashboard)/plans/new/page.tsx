@@ -12,13 +12,19 @@ export default async function NewPlanPage() {
     <div className="product-page product-page--redesigned product-page--narrow">
       <Link
         href="/plans"
-        className="mb-5 inline-flex items-center gap-1 text-xs text-white/44 transition-colors hover:text-white"
+        className="mb-5 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
       >
         <IconArrowLeft className="h-4 w-4" />
         返回计划列表
       </Link>
 
-      <header className="product-header"><div><p className="product-eyebrow">New direction</p><h1 className="product-title">新建计划</h1><p className="product-subtitle">先写清楚目标，再决定每天要走多远。</p></div></header>
+      <header className="product-header">
+        <div>
+          <p className="product-eyebrow">设定学习方向</p>
+          <h1 className="product-title">新建学习计划</h1>
+          <p className="product-subtitle">先写清楚目标，再决定每天要走多远。</p>
+        </div>
+      </header>
 
       <PlanForm plan={null} />
     </div>

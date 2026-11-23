@@ -8,16 +8,30 @@ DETAIL=r"周数|校区|课程地点|课地点|场地|教师|教学班组成|学�
 def clean_name(value):
     name=re.sub(r"[★☆○〇●()（）【】\[\]]","",value)
     name=re.sub(r"(?:"+DETAIL+r")\s*[:：].*$","",name).strip()
-    for _ in range(6):name=re.sub(r"^(?:数科|护理|历史|预防医学|科)\d{3}[;；,，]?\s*","",name)
-    name=name.strip("-—至 :：;；")
-    if re.search(r"校区|教师|场地|教学班|学班|号楼|周数",name):return ""
-    if len(name)<2:name=re.sub(r"[^\u4e00-\u9fa5A-Za-z]","",value)[:20]
+    name=re.sub(r"(?:第\s*)?\d{1,2}(?:\s*[-—至]\s*\d{1,2})?\s*节","",name)
+    name=re.sub(r"(?:第\s*)?\d+(?:\s*[-—至]\s*\d+)?\s*周(?:[\s,，、./]*\d+(?:\s*[-—至]\s*\d+)?\s*周?)*","",name)
+    for _ in range(6):name=re.sub(r"^(?:数科|护理|历史|预防医学|防医学|经亨颐|科|理)\d{2,3}[;；,，]?\s*","",name)
+    name=name.strip("-—至 :：;；/,，.。")
+    if re.search(r"校区|教师|场地|教学班|学班|号楼|周数",name) or len(name)<2:return ""
     return name
 
 
 def junk(name):
     if re.fullmatch(r"(?:周|星期)[一二三四五六日天]",name):return True
-    return not name or len(name)<2 or len(name)>30 or bool(re.search(r"校区|教师|场地|教学班|学班|号楼|周数|输出PDF|表格|列表|个人课表查询|节次|第\d学期|添加|我的课程安排|空白课表",name)) or not re.search(r"[\u4e00-\u9fff]",name) or bool(re.fullmatch(r"[\d:\-\s节周,]+",name))
+    return (
+        not name
+        or len(name)<2
+        or len(name)>30
+        or bool(re.match(r"^\d",name))
+        or bool(re.search(r"校区|投区|教师|场地|教学班|学班|号楼|周数|输出PDF|表格|列表|个人课表查询|节次|第\d学期|添加|我的课程安排|空白课表|经亨颐|预防医学|防医学",name))
+        or bool(re.search(r"[\u4e00-\u9fff]\s*\d{2,3}|\d{2,3}\s*[\u4e00-\u9fff]",name) and re.search(r"数科|数料|护理|历史|医学|经|科|理|班|组成",name))
+        or bool(re.search(r"[\u4e00-\u9fff]\s*\d{3}|\d{3}\s*[\u4e00-\u9fff]",name))
+        or bool(re.search(r"[:：]",name))
+        or bool(re.search(r"\d+\s*[-—至]\s*\d+\s*节|\d+\s*[-—至]?\s*\d*\s*周",name))
+        or not re.search(r"[\u4e00-\u9fff]",name)
+        or bool(re.fullmatch(r"[\d:\-\s节周,，、./第]+",name))
+        or bool(re.fullmatch(r"(?:第\s*)?\d*\s*(?:[-—至]\s*\d*\s*)?节?",name))
+    )
 
 
 def period_range(line):
@@ -34,13 +48,30 @@ def detail(text,label):
     return m[1].strip() if m else None
 
 
+def join_lines(lines):
+    if not lines:return ""
+    joined=lines[0]
+    first_has_detail=bool(re.search(r"(?:"+DETAIL+r")\s*[:：]",lines[0]))
+    for idx,part in enumerate(lines[1:],1):
+        if not part:continue
+        if (idx==1 and not first_has_detail) or re.match(r"^(?:"+DETAIL+r")\s*[:：]",part) or re.match(r"^[（(]\s*\d+\s*[-—至]?\s*\d*\s*节",part):
+            joined+=" "+part
+            continue
+        prev,cur=joined[-1],part[0]
+        if (not prev.isascii()) or (not cur.isascii()) or prev in "/:：" or cur in "/:：":
+            joined+=part
+        else:
+            joined+=" "+part
+    return joined
+
+
 def parse_text(text):
     results=[];day=None;slots=None;ready=False;pending=None;queued=None
     def flush():
         nonlocal pending
         if not pending:return
         if not junk(pending["name"]):
-            a,b=pending["slots"];details=" ".join(pending["lines"])
+            a,b=pending["slots"];details=join_lines(pending["lines"])
             override=re.search(r"[（(]\s*(\d{1,2})\s*-\s*(\d{1,2})\s*节\s*[）)]",details)
             if override and 1<=int(override[1])<=int(override[2])<=12:a,b=int(override[1]),int(override[2])
             times=pending.get("times") or []
@@ -59,22 +90,32 @@ def parse_text(text):
         after=line[matches[-1].end():].strip() if matches else re.sub(r"(?:周|星期)[一二三四五六日天]","",line)
         name=clean_name((after or before) if times else (before or after))
         if inline and re.fullmatch(r"(?:第\s*)?\d+(?:\s*[-—至]\s*\d*)?\s*节?",line):name=""
+        has_detail_label=bool(re.search(r"(?:"+DETAIL+r")\s*[:：]",line))
+        is_period_week_detail=bool(re.match(r"^[（(]?\s*\d{1,2}(?:\s*[-—至]\s*\d{1,2})?\s*节[）)]?\s*(?:第?\s*\d|.*周|.*[/／])",line))
+        is_detail_continuation=bool((pending or queued) and not times and not inline and has_detail_label and re.search(r"[/／]\s*(?:"+DETAIL+r")\s*[:：]",line))
+        if ((has_detail_label or is_period_week_detail) and (not name or junk(name))) or (is_period_week_detail and (pending or queued) and not times) or is_detail_continuation:
+            if pending:
+                pending["lines"].append(line)
+            elif queued:
+                queued["lines"].append(line)
+                if inline:pending={**queued,"slots":inline};queued=None;slots=inline;ready=False
+            continue
         active=inline
         if not active and len(times)>=2:
             starts=[i for i,p in enumerate(PERIODS) if p[0]==times[0]];ends=[i for i,p in enumerate(PERIODS) if p[1]==times[-1]]
             if starts and ends and ends[0]>=starts[0]:active=(starts[0]+1,ends[0]+1)
         if active and name and not junk(name):
-            queued=None;flush();pending={"day":day,"slots":active,"name":name,"lines":[line],"times":times};flush();slots=active;ready=False;continue
+            queued=None;flush();pending={"day":day,"slots":active,"name":name,"lines":[line],"times":times};slots=active;ready=False;continue
         if inline and not name:
             flush();slots=inline
             if queued:pending={**queued,"slots":inline};queued=None;ready=False
             else:ready=True
             continue
-        if re.search(r"(?:"+DETAIL+r")\s*[:：]",line):
+        if has_detail_label:
             if pending:pending["lines"].append(line)
             elif queued:queued["lines"].append(line)
             continue
-        if (pending or queued) and len(line)<=2:(pending or queued)["lines"].append(line);continue
+        if (pending or queued) and (len(line)<=2 or bool(re.search(r"教学班|学班|经亨颐|预防医学|防医学",line))):(pending or queued)["lines"].append(line);continue
         name=clean_name(line)
         if junk(name):continue
         if not slots or not ready:

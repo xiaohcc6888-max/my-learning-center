@@ -21,6 +21,7 @@ export default async function DocStudioPage({
       docId={doc.id}
       title={doc.title}
       initialContent={doc.content}
+      initialUpdatedAt={doc.updatedAt.toISOString()}
       readOnly={Boolean(indexed)}
       backHref="/docs"
       backLabel={indexed ? "返回文档列表（已加入知识库，只读）" : "返回文档列表"}

@@ -47,7 +47,7 @@ export function CreateFirstPlanLink() {
   return (
     <div className="mt-2">
       <Button variant="link" onClick={() => void create()} disabled={busy}>
-        用豆包模板创建你的第一个计划
+        创建空白学习计划
       </Button>
     </div>
   );

@@ -121,14 +121,17 @@ export function NotificationBell() {
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="relative flex items-center justify-center rounded-lg border border-foreground/10 bg-foreground/[0.04] p-2 text-muted-foreground backdrop-blur-sm transition-all hover:bg-foreground/[0.08] hover:border-foreground/20 hover:text-foreground">
+        <PopoverTrigger
+          aria-label={unread > 0 ? `消息通知（${unread} 条未读）` : "消息通知"}
+          className="relative flex size-9 items-center justify-center rounded-full border border-foreground/10 bg-foreground/[0.04] text-muted-foreground backdrop-blur-sm transition-all hover:border-foreground/20 hover:bg-foreground/[0.08] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
           {unread > 0 ? (
-            <BellRinging className="h-4 w-4 text-primary" weight="fill" />
+            <BellRinging className="h-4 w-4 text-primary" weight="fill" aria-hidden="true" />
           ) : (
-            <Bell className="h-4 w-4" />
+            <Bell className="h-4 w-4" aria-hidden="true" />
           )}
           {unread > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground leading-none">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
@@ -136,25 +139,25 @@ export function NotificationBell() {
 
         <PopoverContent
           align="end"
-          className="w-80 rounded-xl border border-foreground/10 bg-background/98 p-0 shadow-2xl backdrop-blur-2xl"
+          className="flex max-h-[calc(100dvh-4.5rem)] w-80 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-border bg-[var(--surface-elevated)] p-0 text-foreground shadow-2xl backdrop-blur-2xl"
         >
-          <div className="flex items-center justify-between px-4 py-3">
-            <span className="text-sm font-semibold text-foreground">通知</span>
+          <div className="flex shrink-0 items-center justify-between border-b border-border/50 px-4 py-3">
+            <span className="text-sm font-semibold text-foreground">消息通知</span>
             {unread > 0 && (
-              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+              <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-medium text-primary">
                 {unread} 条未读
               </span>
             )}
           </div>
 
           {notifications.length === 0 ? (
-            <div className="flex flex-col items-center py-12 text-center">
-              <Bell className="h-8 w-8 text-muted-foreground/30" />
-              <p className="mt-3 text-xs text-muted-foreground">暂无通知</p>
+            <div className="flex flex-col items-center py-10 text-center">
+              <Bell className="h-8 w-8 text-muted-foreground/45" />
+              <p className="mt-3 text-xs text-muted-foreground">暂无新通知</p>
             </div>
           ) : (
             // 普通滚动容器：在弹层内部滚动，不撑高整个弹层/页面
-            <div className="max-h-[360px] overflow-y-auto overflow-x-hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden max-h-[360px]">
               {notifications.map((n) => (
                 <button
                   key={n.id}
@@ -164,18 +167,18 @@ export function NotificationBell() {
                     setOpen(false);
                     setViewing(n);
                   }}
-                  className="block w-full overflow-hidden text-left px-4 py-3 transition-colors hover:bg-foreground/[0.04]"
+                  className="block w-full overflow-hidden border-b border-border/30 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-foreground/[0.04]"
                 >
                   <div className="flex items-start gap-3">
                     <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${typeColor[n.type] ?? "bg-foreground/30"} ${!n.read ? "ring-2 ring-primary/30" : ""}`} />
                     <div className="min-w-0 flex-1">
-                      <p className={`truncate text-[13px] ${!n.read ? "text-foreground font-medium" : "text-muted-foreground"}`}>
+                      <p className={`truncate text-[13px] ${!n.read ? "font-medium text-foreground" : "text-muted-foreground"}`}>
                         {n.title}
                       </p>
                       {n.content && (
-                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground/70">{n.content}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{n.content}</p>
                       )}
-                      <p className="mt-1 text-[10px] text-muted-foreground/50">{formatRelativeTime(n.createdAt)}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground/80">{formatRelativeTime(n.createdAt)}</p>
                     </div>
                   </div>
                 </button>

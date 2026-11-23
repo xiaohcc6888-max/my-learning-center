@@ -54,7 +54,6 @@ const VariableProximity = forwardRef<HTMLSpanElement, Props>((props, ref) => {
   } = props;
 
   const letterRefs = useRef<(HTMLElement | null)[]>([]);
-  const interpolatedSettingsRef = useRef<string[]>([]);
   const mousePositionRef = useMousePositionRef(containerRef);
   const lastPosRef = useRef<{ x: number | null; y: number | null }>({ x: null, y: null });
 
@@ -83,7 +82,7 @@ const VariableProximity = forwardRef<HTMLSpanElement, Props>((props, ref) => {
     if (lastPosRef.current.x === x && lastPosRef.current.y === y) return;
     lastPosRef.current = { x, y };
 
-    letterRefs.current.forEach((el, i) => {
+    letterRefs.current.forEach((el) => {
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const lx = rect.left + rect.width / 2 - r.left;
@@ -92,6 +91,7 @@ const VariableProximity = forwardRef<HTMLSpanElement, Props>((props, ref) => {
 
       if (d >= radius) {
         el.style.fontVariationSettings = fromFontVariationSettings;
+        el.style.opacity = "";
         if (baseColor) el.style.color = baseColor;
         return;
       }
@@ -99,7 +99,6 @@ const VariableProximity = forwardRef<HTMLSpanElement, Props>((props, ref) => {
       const ns = parsedSettings.map(({ axis, fv: fv2, tv }) =>
         `'${axis}' ${fv2 + (tv - fv2) * fv}`
       ).join(", ");
-      interpolatedSettingsRef.current[i] = ns;
       el.style.fontVariationSettings = ns;
       if (highlightColor && baseColor) {
         el.style.color = highlightColor;
@@ -122,7 +121,7 @@ const VariableProximity = forwardRef<HTMLSpanElement, Props>((props, ref) => {
                 ref={(el) => { letterRefs.current[ci] = el; }}
                 style={{
                   display: "inline-block",
-                  fontVariationSettings: interpolatedSettingsRef.current[ci],
+                  fontVariationSettings: fromFontVariationSettings,
                   color: baseColor,
                   transition: "color 0.15s ease-out, opacity 0.15s ease-out",
                 }}

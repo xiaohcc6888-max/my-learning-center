@@ -1,4 +1,4 @@
-import { SCHEDULE_PERIODS } from "./course-schedule";
+import { isValidCourseName, SCHEDULE_PERIODS } from "./course-schedule";
 
 export interface DayCourse {
   weekday: number;
@@ -31,7 +31,7 @@ export function getCampusDay(now: number, courses: DayCourse[] = [], loaded = tr
   const local = new Date(now + 8 * 3600000);
   const minute = local.getUTCHours() * 60 + local.getUTCMinutes() + local.getUTCSeconds() / 60;
   const weekday = local.getUTCDay() || 7;
-  const today = courses.filter((c) => c.weekday === weekday && Number.isFinite(minutes(c.startTime)) && minutes(c.endTime) > minutes(c.startTime)).sort((a, b) => minutes(a.startTime) - minutes(b.startTime));
+  const today = courses.filter((c) => c.weekday === weekday && isValidCourseName(c.courseName) && Number.isFinite(minutes(c.startTime)) && minutes(c.endTime) > minutes(c.startTime)).sort((a, b) => minutes(a.startTime) - minutes(b.startTime));
   const current = today.find((c) => minutes(c.startTime) <= minute && minute < minutes(c.endTime));
   const slot = SCHEDULE_PERIODS.find((p) => minutes(p.startTime) <= minute && minute < minutes(p.endTime));
   const next = SCHEDULE_PERIODS.find((p) => minutes(p.startTime) > minute);

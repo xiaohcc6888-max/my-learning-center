@@ -53,26 +53,26 @@ export function ProfileHeader({ user }: Props) {
             </button>
 
             <div className="min-w-0 flex-1">
-              <p className="product-eyebrow">Personal space</p>
-              <h1 className="mt-1 text-2xl font-semibold text-white">{user.name}</h1>
-              <p className="mt-0.5 truncate text-sm text-white/42">{user.email}</p>
+              <p className="product-eyebrow">个人学习档案</p>
+              <h1 className="mt-1 text-2xl font-semibold text-foreground">{user.name}</h1>
+              <p className="mt-0.5 truncate text-sm text-muted-foreground">{user.email}</p>
               {user.bio ? (
-                <p className="mt-3 max-w-[60ch] text-sm leading-6 text-white/72">{user.bio}</p>
+                <p className="mt-2.5 max-w-[60ch] text-sm leading-6 text-foreground/85">{user.bio}</p>
               ) : (
-                <p className="mt-3 text-sm text-white/30">这个人懒懒的，什么都没有写</p>
+                <p className="mt-2.5 text-sm text-muted-foreground">暂无个人简介，点击右侧编辑资料即可补充。</p>
               )}
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-white/30">
-                <CalendarBlank className="size-3.5" />
-                于 {format(user.createdAt, "yyyy 年 M 月")} 加入
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <CalendarBlank className="size-3.5 text-primary" weight="duotone" />
+                于 {format(user.createdAt, "yyyy 年 M 月")} 加入学习空间
               </p>
             </div>
             <div className="flex w-full gap-2 sm:w-auto sm:flex-col">
-              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-                <PencilSimple className="h-4 w-4 mr-1.5" />
+              <Button variant="outline" size="sm" className="min-h-10 flex-1 sm:flex-initial" onClick={() => setEditOpen(true)}>
+                <PencilSimple className="mr-1.5 h-4 w-4" />
                 编辑资料
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setPwdOpen(true)}>
-                <Gear className="h-4 w-4 mr-1.5" />
+              <Button variant="outline" size="sm" className="min-h-10 flex-1 sm:flex-initial" onClick={() => setPwdOpen(true)}>
+                <Gear className="mr-1.5 h-4 w-4" />
                 修改密码
               </Button>
             </div>

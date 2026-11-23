@@ -82,7 +82,7 @@ export const SCENE_COPY: Record<SceneType, SceneCopy> = {
   },
   cloud: {
     labelShort: "自习",
-    labelLong: "淡蓝",
+    labelLong: "自习室",
     roomTitle: "杭师大学习空间",
     roomSlogan: "整理课程，安排计划，在熟悉的校园蓝里专注学习。",
     explorerTitle: "学习助手",
@@ -93,7 +93,7 @@ export const SCENE_COPY: Record<SceneType, SceneCopy> = {
     visitButtonLabel: "记录今天",
     visitSuccessToast: "今天的学习记录已留下",
     visitRecordText: "完成今日记录",
-    sceneHint: "淡蓝色学习背景",
+    sceneHint: "当前自习室背景",
   },
 };
 
