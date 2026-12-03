@@ -173,6 +173,7 @@ model StudyRecord {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, checkinId])
   @@index([userId, date])
   @@map("studyrecord")
 }

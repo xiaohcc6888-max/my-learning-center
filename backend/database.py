@@ -6,7 +6,7 @@ import json
 import os
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKeyConstraint, Integer, JSON, MetaData, String, Table, Text, UniqueConstraint, create_engine
@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 
 def now():
-    return datetime.utcnow()
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 metadata = MetaData()
@@ -60,7 +60,7 @@ if url.startswith("postgresql://"):
     url = url.replace("postgresql://", "postgresql+psycopg://", 1)
 kwargs = {"pool_pre_ping": True}
 if url.startswith("sqlite"):
-    kwargs["connect_args"] = {"check_same_thread": False}
+    kwargs["connect_args"] = {"check_same_thread": False, "timeout": 15}
 else:
     kwargs.update(pool_size=10, max_overflow=20, pool_timeout=10)
 engine = create_engine(url, **kwargs)
