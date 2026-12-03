@@ -113,6 +113,10 @@ export function CampusWelcome() {
           <Link href="/dashboard" prefetch={false} className={styles.enter}>
             进入学习空间 <ArrowUpRight size={20} weight="regular" aria-hidden="true" />
           </Link>
+          <p className={styles.signature}>
+            <span className={styles.signatureRule} aria-hidden="true" />
+            <span>杭师大晓红（数科专业）制作</span>
+          </p>
         </div>
 
         <figure className={styles.campus}>

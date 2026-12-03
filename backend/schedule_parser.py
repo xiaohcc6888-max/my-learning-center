@@ -4,15 +4,48 @@ import re
 PERIODS=[("08:05","08:50"),("08:50","09:35"),("09:45","10:30"),("10:40","11:25"),("11:25","12:10"),("13:20","14:05"),("14:10","14:55"),("15:05","15:50"),("15:55","16:40"),("18:00","18:45"),("18:50","19:35"),("19:40","20:25")]
 DETAIL=r"周数|校区|课程地点|课地点|场地|教师|教学班组成|学班组成|班级"
 
+# 预编译具名正则常量：将课程名清洗逻辑按语义拆分为独立阶段，便于单测与维护
+DECORATION_RE = re.compile(r"[★☆○〇●()（）【】\[\]]")
+DETAIL_SUFFIX_RE = re.compile(r"(?:" + DETAIL + r")\s*[:：].*$")
+PERIOD_RE = re.compile(r"(?:第\s*)?\d{1,2}(?:\s*[-—至]\s*\d{1,2})?\s*节")
+WEEK_RE = re.compile(r"(?:第\s*)?\d+(?:\s*[-—至]\s*\d+)?\s*周(?:[\s,，、./]*\d+(?:\s*[-—至]\s*\d+)?\s*周?)*")
+CLASS_PREFIX_RE = re.compile(r"^(?:数科|护理|历史|预防医学|防医学|经亨颐|科|理)\d{2,3}[;；,，]?\s*")
+NOISE_KEYWORD_RE = re.compile(r"校区|教师|场地|教学班|学班|号楼|周数")
+
+
+def strip_decorations(value: str) -> str:
+    """去除课程名两侧的星号、括号及装饰符号。"""
+    return DECORATION_RE.sub("", value)
+
+
+def strip_detail_suffix(value: str) -> str:
+    """剥离行内附带的“校区/场地/教师/教学班组成”等详情后缀。"""
+    return DETAIL_SUFFIX_RE.sub("", value).strip()
+
+
+def strip_period_and_weeks(value: str) -> str:
+    """剥离内嵌的“第X-Y节”与“X-Y周”时间段描述。"""
+    without_period = PERIOD_RE.sub("", value)
+    return WEEK_RE.sub("", without_period)
+
+
+def strip_class_prefixes(value: str) -> str:
+    """循环去除教务课表折行残留的学院/专业班号前缀（如“数科242”、“经亨颐241”）。"""
+    cleaned = value
+    for _ in range(6):
+        cleaned = CLASS_PREFIX_RE.sub("", cleaned)
+    return cleaned
+
 
 def clean_name(value):
-    name=re.sub(r"[★☆○〇●()（）【】\[\]]","",value)
-    name=re.sub(r"(?:"+DETAIL+r")\s*[:：].*$","",name).strip()
-    name=re.sub(r"(?:第\s*)?\d{1,2}(?:\s*[-—至]\s*\d{1,2})?\s*节","",name)
-    name=re.sub(r"(?:第\s*)?\d+(?:\s*[-—至]\s*\d+)?\s*周(?:[\s,，、./]*\d+(?:\s*[-—至]\s*\d+)?\s*周?)*","",name)
-    for _ in range(6):name=re.sub(r"^(?:数科|护理|历史|预防医学|防医学|经亨颐|科|理)\d{2,3}[;；,，]?\s*","",name)
-    name=name.strip("-—至 :：;；/,，.。")
-    if re.search(r"校区|教师|场地|教学班|学班|号楼|周数",name) or len(name)<2:return ""
+    """按“去装饰 -> 剥详情 -> 剥节周 -> 清班号前缀”四段管线清洗课程名。"""
+    name = strip_decorations(value)
+    name = strip_detail_suffix(name)
+    name = strip_period_and_weeks(name)
+    name = strip_class_prefixes(name)
+    name = name.strip("-—至 :：;；/,，.。")
+    if NOISE_KEYWORD_RE.search(name) or len(name) < 2:
+        return ""
     return name
 
 

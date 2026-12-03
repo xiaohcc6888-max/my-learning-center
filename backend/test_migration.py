@@ -3,8 +3,11 @@ import os
 import tempfile
 import unittest
 import uuid
+import warnings
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+
+import httpx
 
 temp=tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"]="sqlite:///"+str(Path(temp.name)/"test.db").replace("\\","/")
@@ -15,7 +18,14 @@ from cache import UserCache
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent/"scripts"))
 import ocr_schedule
-from schedule_parser import parse_text
+from schedule_parser import (
+    clean_name,
+    parse_text,
+    strip_class_prefixes,
+    strip_decorations,
+    strip_detail_suffix,
+    strip_period_and_weeks,
+)
 
 
 class MigrationTests(unittest.TestCase):
@@ -225,6 +235,315 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(self.a.get('/api/todos',headers={'X-HTTP-Method-Override':'DELETE'}).status_code,200)
         self.assertEqual(self.a.post(f"/api/todos/{todo['id']}",json={'completed':False},headers={'X-HTTP-Method-Override':'TRACE'}).status_code,405)
 
+    def test_ai_stream_success_and_persists_message(self):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.iter_lines.return_value = [
+            'data: {"choices":[{"delta":{"content":"你好"}}]}'.encode('utf-8'),
+            'data: {"choices":[{"delta":{"content":"，今晚可以复习高数。"}}]}'.encode('utf-8'),
+            b'data: [DONE]',
+        ]
+        mock_client = MagicMock()
+        mock_client.send.return_value = mock_response
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_client):
+                res = self.a.post('/api/ai', json={'messages': [{'role': 'user', 'content': '今晚学什么？'}]})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.text, '你好，今晚可以复习高数。')
+        cid = res.headers.get('X-Conversation-Id')
+        self.assertTrue(cid)
+        msgs = self.a.get(f'/api/conversations/{cid}').json()['messages']
+        self.assertEqual([m['role'] for m in msgs], ['user', 'assistant'])
+        self.assertEqual(msgs[1]['content'], '你好，今晚可以复习高数。')
+        mock_response.close.assert_called_once()
+        mock_client.close.assert_called_once()
+
+    def test_ai_stream_midstream_disconnect_graceful(self):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        def broken_stream():
+            yield 'data: {"choices":[{"delta":{"content":"已生成第一段"}}]}'.encode('utf-8')
+            raise httpx.ReadTimeout('upstream read timeout')
+        mock_response.iter_lines.side_effect = broken_stream
+        mock_client = MagicMock()
+        mock_client.send.return_value = mock_response
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_client):
+                res = self.a.post('/api/ai', json={'messages': [{'role': 'user', 'content': '帮我梳理计划'}]})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIn('已生成第一段', res.text)
+        self.assertIn('AI 流式连接意外中断，请稍后重试', res.text)
+        cid = res.headers.get('X-Conversation-Id')
+        msgs = self.a.get(f'/api/conversations/{cid}').json()['messages']
+        self.assertEqual(len(msgs), 2)
+        self.assertIn('连接中断，以上为已接收内容', msgs[1]['content'])
+        mock_response.close.assert_called_once()
+        mock_client.close.assert_called_once()
+
+    def test_ai_upstream_error_mapping(self):
+        for upstream_status, expected_status in [(401, 503), (429, 429), (500, 502)]:
+            mock_response = MagicMock(status_code=upstream_status)
+            mock_client = MagicMock()
+            mock_client.send.return_value = mock_response
+            with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+                with patch.object(main.httpx, 'Client', return_value=mock_client):
+                    res = self.a.post('/api/ai', json={'messages': [{'role': 'user', 'content': '测试错误映射'}]})
+            self.assertEqual(res.status_code, expected_status)
+            mock_response.close.assert_called_once()
+            mock_client.close.assert_called_once()
+
+        mock_timeout_client = MagicMock()
+        mock_timeout_client.send.side_effect = httpx.ConnectTimeout('connect timeout')
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_timeout_client):
+                res = self.a.post('/api/ai', json={'messages': [{'role': 'user', 'content': '测试超时'}]})
+        self.assertEqual(res.status_code, 504)
+        mock_timeout_client.close.assert_called_once()
+
+    def test_origin_csrf_and_security_headers(self):
+        bad = self.a.post('/api/todos', json={'title': 'evil'}, headers={'Origin': 'https://evil.example.com'})
+        self.assertEqual(bad.status_code, 403)
+        ok = self.a.get('/api/health')
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.headers.get('Cache-Control'), 'no-store')
+        self.assertEqual(ok.headers.get('X-Content-Type-Options'), 'nosniff')
+
+    def test_focus_concurrent_deduplication(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        token = self.a.get('/api/auth/get-session').json()['session']['token']
+        focus_id = 'focus-' + uuid.uuid4().hex
+        barrier = threading.Barrier(8)
+        def worker(_):
+            cli = TestClient(main.app)
+            barrier.wait(timeout=5)
+            return cli.post('/api/focus/sessions', headers={'Authorization': 'Bearer ' + token}, json={'sessionId': focus_id, 'durationMinutes': 25}).json()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            res = list(pool.map(worker, range(8)))
+        dups = [bool(item.get('duplicate')) for item in res]
+        self.assertEqual(dups.count(False), 1)
+        self.assertEqual(dups.count(True), 7)
+
+    def test_focus_custom_duration_validation(self):
+        for mins, sid in [(5, 'focus-min-5'), (120, 'focus-exam-120'), (240, 'focus-max-240')]:
+            r = self.a.post('/api/focus/sessions', json={'sessionId': sid, 'durationMinutes': mins})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertTrue(r.json()['ok'])
+        stats = self.a.get('/api/views/statistics').json()
+        recorded = sorted(rec['totalMinutes'] for rec in stats['focusRecords'])
+        self.assertEqual(recorded, [5, 120, 240])
+
+        for bad_val, tag in [(0, 'zero'), (4, 'lt5'), (241, 'gt240'), (True, 'bool'), (25.5, 'float'), ('120', 'str')]:
+            r_bad = self.a.post('/api/focus/sessions', json={'sessionId': f'focus-bad-{tag}', 'durationMinutes': bad_val})
+            self.assertEqual(r_bad.status_code, 400, f'Expected 400 for {bad_val}, got {r_bad.status_code}')
+
+    def test_task_sync_parses_and_orders_week_day(self):
+        doc = (
+            "# 六级冲刺计划\n\n## 任务安排\n"
+            "- [ ] 第5周 周四（晚上）：写作复盘\n"
+            "- [ ] 第1周 周三（晚上）：阅读精练\n"
+            "- [ ] 第2周 周一（晚上）：词汇巩固\n"
+            "- [ ] 第1周 周二（晚上）：听力精听\n"
+        )
+        plan = self.a.post('/api/plans', json={'name': '排序测试计划', 'document': doc}).json()['plan']
+        res = self.a.get(f"/api/plans/{plan['id']}/tasks").json()['tasks']
+        self.assertEqual(
+            [(t['weekNumber'], t['dayNumber']) for t in res],
+            [(1, 2), (1, 3), (2, 1), (5, 4)],
+        )
+        self.assertTrue(res[0]['title'].startswith('第1周 周二'))
+        self.assertTrue(res[3]['title'].startswith('第5周 周四'))
+
+    def test_ai_agent_native_tool_calling_add_todo_and_isolation(self):
+        import base64
+        import json as _json
+
+        resp1 = MagicMock(status_code=200)
+        resp1.json.return_value = {
+            'choices': [{
+                'message': {
+                    'role': 'assistant',
+                    'content': '',
+                    'tool_calls': [{
+                        'id': 'call_todo_1',
+                        'type': 'function',
+                        'function': {
+                            'name': 'add_todo',
+                            'arguments': '{"title":"今晚复习线性代数第三章"}',
+                        },
+                    }],
+                },
+            }],
+        }
+        resp2 = MagicMock(status_code=200)
+        resp2.json.return_value = {
+            'choices': [{'message': {'role': 'assistant', 'content': '好的，已经把「今晚复习线性代数第三章」加进你的今日待办里啦！'}}],
+        }
+        mock_client = MagicMock()
+        mock_client.post.side_effect = [resp1, resp2]
+
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_client):
+                res = self.a.post(
+                    '/api/ai',
+                    json={
+                        'messages': [{'role': 'user', 'content': '帮我加一条待办：今晚复习线性代数第三章'}],
+                        'studioContext': {'kind': 'companion', 'enableAgent': True},
+                    },
+                )
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIn('今晚复习线性代数第三章', res.text)
+        raw_hdr = res.headers.get('X-Agent-Actions')
+        self.assertTrue(raw_hdr)
+        decoded = _json.loads(base64.b64decode(raw_hdr).decode('utf-8'))
+        self.assertEqual(decoded[0]['tool'], 'add_todo')
+        self.assertTrue(decoded[0]['ok'])
+
+        todos_a = self.a.get('/api/todos').json()['todos']
+        self.assertEqual([t['title'] for t in todos_a], ['今晚复习线性代数第三章'])
+        self.assertEqual(self.b.get('/api/todos').json()['todos'], [])
+        decisions = self.a.get('/api/agent/decisions').json()['decisions']
+        self.assertTrue(any(d['type'] == 'tool:add_todo' and d['status'] == 'executed' for d in decisions))
+        mock_client.close.assert_called_once()
+
+    def test_ai_agent_plan_task_course_tools_and_safety_guard(self):
+        import base64
+        import json as _json
+
+        plan = self.a.post(
+            '/api/plans',
+            json={
+                'name': '六级冲刺计划',
+                'document': '# 六级冲刺计划\n\n## 目标\n通过六级\n\n## 任务安排\n- [ ] 第1周 周二：听力精听\n',
+            },
+        ).json()['plan']
+
+        resp1 = MagicMock(status_code=200)
+        resp1.json.return_value = {
+            'choices': [{
+                'message': {
+                    'role': 'assistant',
+                    'content': '',
+                    'tool_calls': [
+                        {
+                            'id': 'c1',
+                            'type': 'function',
+                            'function': {
+                                'name': 'toggle_plan_task',
+                                'arguments': _json.dumps({'task_keyword': '听力精听', 'done': True, 'plan_name': '六级'}),
+                            },
+                        },
+                        {
+                            'id': 'c2',
+                            'type': 'function',
+                            'function': {
+                                'name': 'add_plan_task',
+                                'arguments': _json.dumps({'task_title': '第1周 周六：全真模拟卷一套', 'plan_name': '六级'}),
+                            },
+                        },
+                        {
+                            'id': 'c3',
+                            'type': 'function',
+                            'function': {
+                                'name': 'add_course',
+                                'arguments': _json.dumps({
+                                    'weekday': 3,
+                                    'course_name': '算法分析实验',
+                                    'period': '第10-12节',
+                                    'start_time': '18:00',
+                                    'end_time': '20:25',
+                                    'classroom': '勤园21-103',
+                                }),
+                            },
+                        },
+                    ],
+                },
+            }],
+        }
+        resp2 = MagicMock(status_code=200)
+        resp2.json.return_value = {'choices': [{'message': {'role': 'assistant', 'content': '已同步更新你的计划任务与周三课表。'}}]}
+        mock_client = MagicMock()
+        mock_client.post.side_effect = [resp1, resp2]
+
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_client):
+                res = self.a.post(
+                    '/api/ai',
+                    json={
+                        'messages': [{'role': 'user', 'content': '勾选听力精听，加入周六模考，并在周三晚加算法分析实验课'}],
+                        'studioContext': {'kind': 'companion', 'enableAgent': True},
+                    },
+                )
+        self.assertEqual(res.status_code, 200, res.text)
+        tasks = self.a.get(f"/api/plans/{plan['id']}/tasks").json()['tasks']
+        by_title = {t['title']: t['status'] for t in tasks}
+        self.assertEqual(by_title.get('第1周 周二：听力精听'), 'done')
+        self.assertEqual(by_title.get('第1周 周六：全真模拟卷一套'), 'pending')
+        courses = self.a.get('/api/schedule').json()['courses']
+        self.assertTrue(any(c['courseName'] == '算法分析实验' and c['weekday'] == 3 for c in courses))
+
+        # Safety guard: disallowed delete tool must be rejected and logged
+        resp_del_1 = MagicMock(status_code=200)
+        resp_del_1.json.return_value = {
+            'choices': [{
+                'message': {
+                    'role': 'assistant',
+                    'tool_calls': [{'id': 'cdel', 'type': 'function', 'function': {'name': 'delete_all_courses', 'arguments': '{}'}}],
+                },
+            }],
+        }
+        resp_del_2 = MagicMock(status_code=200)
+        resp_del_2.json.return_value = {'choices': [{'message': {'role': 'assistant', 'content': '为防误删，请手动前往课表页删除课程。'}}]}
+        mock_client_del = MagicMock()
+        mock_client_del.post.side_effect = [resp_del_1, resp_del_2]
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_client_del):
+                res_del = self.a.post(
+                    '/api/ai',
+                    json={
+                        'messages': [{'role': 'user', 'content': '帮我把课表全删了'}],
+                        'studioContext': {'kind': 'companion', 'enableAgent': True},
+                    },
+                )
+        self.assertEqual(res_del.status_code, 200)
+        actions_del = _json.loads(base64.b64decode(res_del.headers.get('X-Agent-Actions')).decode('utf-8'))
+        self.assertFalse(actions_del[0]['ok'])
+        self.assertEqual(len(self.a.get('/api/schedule').json()['courses']), 1)
+
+    def test_ai_agent_fallback_action_block_when_tools_unsupported(self):
+        import base64
+        import json as _json
+
+        resp_400 = MagicMock(status_code=400)
+        resp_fb = MagicMock(status_code=200)
+        resp_fb.json.return_value = {
+            'choices': [{
+                'message': {
+                    'role': 'assistant',
+                    'content': '<AGENT_ACTIONS>[{"tool":"add_todo","args":{"title":"背50个六级核心词"}}]</AGENT_ACTIONS>已帮你把背50个六级核心词记入今日待办。',
+                },
+            }],
+        }
+        mock_client = MagicMock()
+        mock_client.post.side_effect = [resp_400, resp_fb]
+
+        with patch.dict(os.environ, {'AI_BASE_URL': 'https://ai.example/v1', 'AI_MODEL': 'agnes-test', 'AI_API_KEY': 'test-key'}):
+            with patch.object(main.httpx, 'Client', return_value=mock_client):
+                res = self.a.post(
+                    '/api/ai',
+                    json={
+                        'messages': [{'role': 'user', 'content': '帮我记个待办：背50个六级核心词'}],
+                        'studioContext': {'kind': 'companion', 'enableAgent': True},
+                    },
+                )
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.text, '已帮你把背50个六级核心词记入今日待办。')
+        self.assertNotIn('AGENT_ACTIONS', res.text)
+        actions = _json.loads(base64.b64decode(res.headers.get('X-Agent-Actions')).decode('utf-8'))
+        self.assertEqual(actions[0]['tool'], 'add_todo')
+        self.assertTrue(actions[0]['ok'])
+        self.assertEqual([t['title'] for t in self.a.get('/api/todos').json()['todos']], ['背50个六级核心词'])
+
 
 class CacheTests(unittest.TestCase):
     def test_redis_isolation_invalidation_and_shared_limit(self):
@@ -419,6 +738,22 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(len(courses),15,rebuilt)
         actual=[(c['weekday'],c['courseName'],c['period'],c['startTime'],c['endTime'],c['classroom'],c['teacher']) for c in courses]
         self.assertEqual(actual,expected)
+
+    def test_parser_helper_functions_modular(self):
+        self.assertEqual(strip_decorations('★【高等数学】（上）'), '高等数学上')
+        self.assertEqual(strip_detail_suffix('机器学习 校区:仓前/教师:裘会平'), '机器学习')
+        self.assertEqual(strip_period_and_weeks('第1-2节 1-16周 操作系统').strip(), '操作系统')
+        self.assertEqual(strip_class_prefixes('数科242;经亨颐241 算法设计初步'), '算法设计初步')
+        self.assertEqual(clean_name('★数科242 移动项目开发 第3节 1-16周 教师:马国春'), '移动项目开发')
+        self.assertEqual(clean_name('校区:仓前'), '')
+
+    def test_database_now_no_deprecation_warning(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            ts = main.now()
+        dep_warnings = [w for w in caught if issubclass(w.category, DeprecationWarning)]
+        self.assertEqual(dep_warnings, [])
+        self.assertIsNone(ts.tzinfo)
 
 if __name__=='__main__':
     try:unittest.main(verbosity=2)

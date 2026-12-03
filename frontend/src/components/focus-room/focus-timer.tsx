@@ -65,7 +65,7 @@ function load(): TimerSnapshot | null {
       (snapshot.mode !== "focus" && snapshot.mode !== "break") ||
       !Number.isInteger(snapshot.round) || Number(snapshot.round) < 1 ||
       !Number.isInteger(snapshot.completed) || Number(snapshot.completed) < 0 ||
-      !Number.isFinite(snapshot.focusMinutes) || Number(snapshot.focusMinutes) <= 0 ||
+      !Number.isInteger(snapshot.focusMinutes) || Number(snapshot.focusMinutes) < 5 || Number(snapshot.focusMinutes) > 240 ||
       !Number.isFinite(snapshot.breakMinutes) || Number(snapshot.breakMinutes) <= 0 ||
       typeof snapshot.isRunning !== "boolean" ||
       !Number.isInteger(snapshot.remaining) || Number(snapshot.remaining) < 0 ||
@@ -535,7 +535,11 @@ export const FocusTimer = forwardRef<PomodoroHandle, FocusTimerProps>(function F
               第 {round} 轮 · {mode === "focus" ? "沉浸专注" : "短暂休息"}
             </span>
             <motion.span
-              className="immersive-timer relative z-10 tabular-nums select-none cursor-default"
+              className={
+                displayMin >= 100
+                  ? "immersive-timer relative z-10 tabular-nums select-none cursor-default !text-[4.4rem] sm:!text-[5.2rem]"
+                  : "immersive-timer relative z-10 tabular-nums select-none cursor-default"
+              }
               animate={
                 isRunning && !reduceMotion
                   ? { opacity: [0.92, 1, 0.92], scale: [1, 1.006, 1] }
@@ -585,7 +589,11 @@ export const FocusTimer = forwardRef<PomodoroHandle, FocusTimerProps>(function F
           <div className="flex items-baseline gap-0.5">
             <span
               key={`${mode}-${totalSeconds}`}
-              className="focus-time-enter text-[3.5rem] font-extralight tabular-nums tracking-tighter text-foreground"
+              className={
+                displayMin >= 100
+                  ? "focus-time-enter text-[2.8rem] font-extralight tabular-nums tracking-tighter text-foreground"
+                  : "focus-time-enter text-[3.5rem] font-extralight tabular-nums tracking-tighter text-foreground"
+              }
             >
               {timeDisplay}
             </span>

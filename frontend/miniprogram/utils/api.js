@@ -15,12 +15,16 @@ function authHeader() {
 }
 
 function request(path, options = {}) {
+  const rawMethod = String(options.method || 'GET').toUpperCase();
+  const needsOverride = rawMethod === 'PATCH';
+  const method = needsOverride ? 'POST' : rawMethod;
+  const overrideHeader = needsOverride ? { 'X-HTTP-Method-Override': rawMethod } : {};
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${baseUrl}${path}`,
-      method: options.method || 'GET',
+      method,
       data: options.data,
-      header: { 'content-type': 'application/json', ...authHeader(), ...(options.header || {}) },
+      header: { 'content-type': 'application/json', ...authHeader(), ...overrideHeader, ...(options.header || {}) },
       timeout: options.timeout || 30000,
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300) resolve(res.data);
