@@ -21,6 +21,12 @@ const QUICK_PROMPTS = [
   "给这篇文档补充一段学习笔记",
 ];
 
+const DOC_QUICK_PROMPTS = [
+  "总结这份文档的核心重点与框架",
+  "提炼高频考点与自测问题",
+  "按重点帮我整理成复习笔记",
+];
+
 interface AiChatPanelProps {
   /** 当前文档内容（发送消息时随 studioContext 携带） */
   document: string;
@@ -323,13 +329,15 @@ export function AiChatPanel({
               {context ? "让我帮你一起梳理这篇文档" : "有什么想一起探讨的？"}
             </p>
             <p className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
-              {context
-                ? "可以直接说“把目标写得更具体”或“补充本周任务建议”，我会给出整理后的建议内容供你参考和采用。"
-                : "我可以解答学习疑问、协助梳理知识结构与学习计划。"}
+              {context?.kind === "doc"
+                ? "你可以让我总结核心重点、提炼考点问题，或直接整理成适合复习的结构化 Markdown 笔记。"
+                : context
+                  ? "可以直接说“把目标写得更具体”或“补充本周任务建议”，我会给出整理后的建议内容供你参考和采用。"
+                  : "我可以解答学习疑问、协助梳理知识结构与学习计划。"}
             </p>
             {context && (
               <div className="mt-4 flex w-full flex-col gap-2">
-                {QUICK_PROMPTS.map((prompt) => (
+                {(context.kind === "doc" ? DOC_QUICK_PROMPTS : QUICK_PROMPTS).map((prompt) => (
                   <button
                     key={prompt}
                     type="button"

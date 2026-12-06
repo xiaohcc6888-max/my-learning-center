@@ -49,6 +49,7 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
   const [docs, setDocs] = useState(documents);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DocListItem | null>(null);
   const dragDepth = useRef(0);
@@ -66,10 +67,12 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
     const file = e.dataTransfer.files[0];
     if (!file) return;
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (["md", "markdown", "txt"].includes(ext)) {
+    if (["md", "markdown", "txt", "docx", "pdf"].includes(ext)) {
       await importFile(file);
+    } else if (ext === "doc") {
+      toast.error("暂不支持旧版 .doc 格式，请在 Word/WPS 中另存为 .docx 后再导入");
     } else {
-      toast.error(`不支持 .${ext} 格式，仅支持 .md .markdown .txt`);
+      toast.error(`不支持 .${ext} 格式，支持 .docx、.pdf、.md、.markdown、.txt`);
     }
   }
 
@@ -92,6 +95,8 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
   }
 
   async function importFile(file: File) {
+    if (importing) return;
+    setImporting(true);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -99,12 +104,23 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
         method: "POST",
         body: form,
       });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      toast.success("文档已导入");
+      const data = (await res.json().catch(() => null)) as {
+        document?: { id?: string };
+        meta?: { sourceType?: string; charCount?: number; pageCount?: number | null };
+        message?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.document?.id) {
+        throw new Error(data?.message || data?.error || "导入失败，请确认文件格式有效且未加密");
+      }
+      const chars = data.meta?.charCount;
+      toast.success(chars ? `文档已解析导入（${chars} 字）` : "文档已导入");
       router.push(`/docs/${data.document.id}`);
-    } catch {
-      toast.error("导入失败，请确认文件为 UTF-8 编码");
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : "导入失败，请确认文件格式有效";
+      toast.error(msg);
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -152,16 +168,17 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
           </button>
           <button
             type="button"
+            disabled={importing}
             onClick={() => fileRef.current?.click()}
-            className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-[var(--surface-panel-bg)] px-3.5 text-xs font-medium text-foreground shadow-xs backdrop-blur-xl transition hover:border-primary/40 hover:bg-foreground/[0.06] sm:text-[13px]"
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-[var(--surface-panel-bg)] px-3.5 text-xs font-medium text-foreground shadow-xs backdrop-blur-xl transition hover:border-primary/40 hover:bg-foreground/[0.06] disabled:opacity-50 sm:text-[13px]"
           >
             <UploadSimple className="size-4 text-primary" />
-            导入文件
+            {importing ? "解析导入中…" : "导入 Word / PDF / MD"}
           </button>
           <input
             ref={fileRef}
             type="file"
-            accept=".md,.markdown,.txt"
+            accept=".md,.markdown,.txt,.docx,.pdf"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -202,9 +219,9 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
         </div>
       </div>
 
-      {/* 知识库索引状态诚实提示（避免误导用户点击必然 503 的入口） */}
+      {/* 支持格式说明与向量索引状态提示 */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-[var(--surface-panel-bg)] px-4 py-2.5 text-xs text-muted-foreground backdrop-blur-xl">
-        <span>支持拖入 `.md` / `.markdown` / `.txt` 文件直接导入阅读与编辑。</span>
+        <span>支持拖入或上传 `.docx`（Word）、`.pdf`（PDF）、`.md`、`.markdown`、`.txt`，自动提取为可编辑与 AI 分析的文档。</span>
         <span className="rounded-full border border-border bg-foreground/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
           向量知识库索引 · 开发中
         </span>
@@ -218,7 +235,7 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
           </span>
           <h2 className="mt-4 text-base font-semibold text-foreground">还没有学习文档</h2>
           <p className="mt-1.5 max-w-sm text-sm leading-6 text-muted-foreground">
-            新建一篇课堂笔记，或将本地的 Markdown / 文本文件拖到这里开始整理。
+            新建一篇课堂笔记，或将本地的 Word (.docx)、PDF (.pdf) 或 Markdown 文件拖到这里直接解析并配合 AI 分析。
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
@@ -232,11 +249,12 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
             </button>
             <button
               type="button"
+              disabled={importing}
               onClick={() => fileRef.current?.click()}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-foreground/[0.04] px-4 text-xs font-medium text-foreground transition hover:bg-foreground/[0.08]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-foreground/[0.04] px-4 text-xs font-medium text-foreground transition hover:bg-foreground/[0.08] disabled:opacity-50"
             >
               <UploadSimple className="size-4 text-primary" />
-              导入本地文件
+              {importing ? "解析导入中…" : "导入 Word / PDF / 本地文件"}
             </button>
           </div>
         </div>
@@ -307,7 +325,7 @@ export function DocsClient({ documents }: { documents: DocListItem[] }) {
           <div className="rounded-2xl border-2 border-dashed border-primary/70 bg-[var(--surface-elevated)] px-10 py-8 text-center text-foreground shadow-2xl">
             <UploadSimple className="mx-auto mb-3 size-8 text-primary" />
             <p className="text-sm font-semibold text-foreground">松开即可导入文档</p>
-            <p className="mt-1 text-xs text-muted-foreground">支持 .md、.markdown、.txt（UTF-8 编码）</p>
+            <p className="mt-1 text-xs text-muted-foreground">支持 .docx（Word）、.pdf（PDF）、.md、.markdown、.txt（最大 10MB）</p>
           </div>
         </div>
       )}
