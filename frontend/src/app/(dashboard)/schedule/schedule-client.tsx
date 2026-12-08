@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarBlank,
   Clock,
@@ -8,6 +8,7 @@ import {
   ImageSquare,
   ListDashes,
   MapPin,
+  PencilSimple,
   Plus,
   SquaresFour,
   Trash,
@@ -99,7 +100,9 @@ function getTodayWeekday(): number {
 export function ScheduleClient({ initialCourses }: { initialCourses: Course[] }) {
   const [courses, setCourses] = useState<Course[]>(initialCourses);
   const [draft, setDraft] = useState<DraftCourse>(emptyDraft);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [showImporter, setShowImporter] = useState(false);
   const [viewMode, setViewMode] = useState<"day" | "week">("week");
   const [todayWeekday, setTodayWeekday] = useState<number>(1);
@@ -150,6 +153,7 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
   const activeDayCourses = grouped[selectedDay - 1] ?? [];
 
   function openEmptySlot(weekday: number, period?: (typeof SCHEDULE_PERIODS)[number]) {
+    setEditingId(null);
     setDraft({
       ...emptyDraft,
       weekday,
@@ -160,28 +164,57 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
     setShowForm(true);
   }
 
-  async function addCourse(event: React.FormEvent) {
+  function openEditCourse(course: Course) {
+    setEditingId(course.id);
+    setDraft({
+      weekday: course.weekday,
+      courseName: course.courseName,
+      period: course.period,
+      startTime: course.startTime,
+      endTime: course.endTime,
+      classroom: course.classroom ?? "",
+      teacher: course.teacher ?? "",
+    });
+    setDetailCourse(null);
+    setShowForm(true);
+    window.requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  async function saveCourse(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setMessage("");
+    const payload = {
+      ...draft,
+      classroom: draft.classroom?.trim() ? draft.classroom.trim() : null,
+      teacher: draft.teacher?.trim() ? draft.teacher.trim() : null,
+    };
     try {
-      const response = await fetch("/api/schedule", {
-        method: "POST",
+      const response = await fetch(editingId ? `/api/schedule/${editingId}` : "/api/schedule", {
+        method: editingId ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok) {
-        setMessage(data.error ?? "添加失败");
-        toast.error(data.error ?? "添加失败");
+        const msg = data.error ?? (editingId ? "修改失败" : "添加失败");
+        setMessage(msg);
+        toast.error(msg);
       } else {
-        setCourses((current) => [...current, data.course]);
+        setCourses((current) =>
+          editingId
+            ? current.map((item) => (item.id === editingId ? data.course : item))
+            : [...current, data.course],
+        );
         setDraft({ ...emptyDraft, weekday: draft.weekday });
+        setEditingId(null);
         setShowForm(false);
-        toast.success(`已添加「${data.course.courseName}」`);
+        toast.success(editingId ? `已更新「${data.course.courseName}」` : `已添加「${data.course.courseName}」`);
       }
     } catch {
-      toast.error("网络异常，添加失败");
+      toast.error(editingId ? "网络异常，修改失败" : "网络异常，添加失败");
     } finally {
       setBusy(false);
     }
@@ -489,18 +522,22 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
         </div>
       )}
 
-      {/* 手工添加课程表单（完全语义化配色，兼容所有 6 套浅/深主题） */}
+      {/* 手工添加 / 编辑课程表单（完全语义化配色，兼容所有 6 套浅/深主题） */}
       {showForm && (
         <form
-          onSubmit={addCourse}
+          ref={formRef}
+          onSubmit={saveCourse}
           className="product-panel space-y-4 p-4 sm:p-5"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">添加新课程</h2>
+            <h2 className="text-sm font-semibold text-foreground">{editingId ? "编辑课程信息" : "添加新课程"}</h2>
             <button
               type="button"
-              onClick={() => setShowForm(false)}
-              aria-label="关闭添加表单"
+              onClick={() => {
+                setShowForm(false);
+                setEditingId(null);
+              }}
+              aria-label="关闭课程表单"
               className="flex size-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
             >
               <X className="size-4" />
@@ -586,7 +623,7 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
                 disabled={busy}
                 className="h-11 flex-1 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
               >
-                {busy ? "保存中…" : "保存课程"}
+                {busy ? "保存中…" : editingId ? "保存修改" : "保存课程"}
               </button>
             </div>
           </div>
@@ -784,17 +821,30 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
                         )}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDeleteTarget(course);
-                      }}
-                      aria-label={`删除${course.courseName}`}
-                      className="flex size-11 shrink-0 items-center justify-center self-center rounded-xl text-slate-500 transition hover:bg-rose-500/12 hover:text-rose-700"
-                    >
-                      <Trash className="size-4" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1 self-center">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditCourse(course);
+                        }}
+                        aria-label={`编辑${course.courseName}`}
+                        className="flex size-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-primary/12 hover:text-primary"
+                      >
+                        <PencilSimple className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget(course);
+                        }}
+                        aria-label={`删除${course.courseName}`}
+                        className="flex size-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-rose-500/12 hover:text-rose-700"
+                      >
+                        <Trash className="size-4" />
+                      </button>
+                    </div>
                   </article>
                 );
               })}
@@ -999,9 +1049,18 @@ export function ScheduleClient({ initialCourses }: { initialCourses: Course[] })
                   <Trash className="mr-1.5 size-4" />
                   删除课程
                 </Button>
-                <Button variant="outline" onClick={() => setDetailCourse(null)}>
-                  关闭
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => openEditCourse(detailCourse)}
+                  >
+                    <PencilSimple className="mr-1.5 size-4" />
+                    编辑课程
+                  </Button>
+                  <Button variant="outline" onClick={() => setDetailCourse(null)}>
+                    关闭
+                  </Button>
+                </div>
               </DialogFooter>
             </>
           )}
