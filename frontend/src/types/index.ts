@@ -221,7 +221,7 @@ export interface DecisionInfo {
   id: string;
   userId: string;
   runId: string | null;
-  type: DecisionType;
+  type: DecisionType | string;
   reason: string;
   action: Record<string, unknown>;
   status: DecisionStatus;
@@ -231,9 +231,11 @@ export interface DecisionInfo {
 
 export interface DecisionStats {
   total: number;
-  byType: Record<string, number>;
-  byStatus: Record<string, number>;
-  recentRate: number;
+  executed: number;
+  rejected?: number;
+  byType?: Record<string, number>;
+  byStatus?: Record<string, number>;
+  recentRate?: number;
 }
 
 // ============================================================

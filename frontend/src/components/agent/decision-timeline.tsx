@@ -1,46 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
+  CalendarBlank,
   CaretDown,
   CaretUp,
+  CheckCircle,
   ClockCounterClockwise,
+  FileText,
   GitBranch,
   Lightning,
+  PlusCircle,
+  ShieldWarning,
   Target,
   Timer,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { DecisionInfo, DecisionType } from "@/types";
+import type { DecisionInfo, DecisionStats } from "@/types";
 
 // ---- Config ----
 
-const typeConfig: Record<
-  DecisionType,
-  { icon: typeof GitBranch; label: string; color: string; bg: string }
-> = {
+type TypeMeta = {
+  icon: typeof GitBranch;
+  label: string;
+  color: string;
+  bg: string;
+};
+
+const typeConfig: Record<string, TypeMeta> = {
   PLAN_ADJUST: { icon: GitBranch, label: "计划调整", color: "text-primary", bg: "bg-primary/12" },
   REMINDER: { icon: Timer, label: "提醒", color: "text-amber-400", bg: "bg-amber-500/12" },
   ANALYSIS: { icon: Lightning, label: "分析", color: "text-blue-400", bg: "bg-blue-500/12" },
   TASK_CREATE: { icon: Target, label: "新建任务", color: "text-primary", bg: "bg-primary/12" },
+  "tool:create_plan": { icon: PlusCircle, label: "新建计划", color: "text-primary", bg: "bg-primary/12" },
+  "tool:add_plan_task": { icon: Target, label: "追加计划任务", color: "text-primary", bg: "bg-primary/12" },
+  "tool:update_plan_task": { icon: GitBranch, label: "修改计划任务", color: "text-blue-400", bg: "bg-blue-500/12" },
+  "tool:toggle_plan_task": { icon: CheckCircle, label: "勾选计划任务", color: "text-emerald-400", bg: "bg-emerald-500/12" },
+  "tool:add_todo": { icon: PlusCircle, label: "新增待办", color: "text-primary", bg: "bg-primary/12" },
+  "tool:update_todo": { icon: GitBranch, label: "修改待办", color: "text-blue-400", bg: "bg-blue-500/12" },
+  "tool:toggle_todo": { icon: CheckCircle, label: "勾选待办", color: "text-emerald-400", bg: "bg-emerald-500/12" },
+  "tool:add_course": { icon: CalendarBlank, label: "添加课程", color: "text-amber-400", bg: "bg-amber-500/12" },
+  "tool:prepare_focus": { icon: Timer, label: "专注计时预设", color: "text-emerald-400", bg: "bg-emerald-500/12" },
+  "tool:read_document": { icon: FileText, label: "读取学习文档", color: "text-blue-400", bg: "bg-blue-500/12" },
 };
 
-const filterTypes: { key: DecisionType | "all"; label: string }[] = [
+const rejectedMeta: TypeMeta = {
+  icon: ShieldWarning,
+  label: "安全拦截",
+  color: "text-rose-400",
+  bg: "bg-rose-500/15",
+};
+
+type FilterKey = "all" | "executed" | "rejected" | "plan" | "todo" | "doc_schedule";
+
+const filterOptions: { key: FilterKey; label: string }[] = [
   { key: "all", label: "全部" },
-  { key: "PLAN_ADJUST", label: "计划调整" },
-  { key: "TASK_CREATE", label: "新建任务" },
-  { key: "REMINDER", label: "提醒" },
-  { key: "ANALYSIS", label: "分析" },
+  { key: "executed", label: "已执行" },
+  { key: "rejected", label: "已拦截" },
+  { key: "plan", label: "计划与任务" },
+  { key: "todo", label: "待办" },
+  { key: "doc_schedule", label: "文档与课表" },
 ];
 
 // ---- Main Component ----
 
 export function DecisionTimeline() {
   const [decisions, setDecisions] = useState<DecisionInfo[]>([]);
+  const [stats, setStats] = useState<DecisionStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<DecisionType | "all">("all");
+  const [filter, setFilter] = useState<FilterKey>("all");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   function toggleExpand(id: string) {
@@ -54,14 +84,15 @@ export function DecisionTimeline() {
 
   useEffect(() => {
     let cancelled = false;
-    const typeParam = filter !== "all" ? `&type=${filter}` : "";
-    fetch(`/api/agent/decisions?limit=50${typeParam}&includeStats=false`)
+    fetch("/api/agent/decisions?limit=80")
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch");
         return res.json();
       })
-      .then((data) => {
-        if (!cancelled) setDecisions(data.decisions ?? []);
+      .then((data: { decisions?: DecisionInfo[]; stats?: DecisionStats }) => {
+        if (cancelled) return;
+        setDecisions(data.decisions ?? []);
+        if (data.stats) setStats(data.stats);
       })
       .catch(() => {
         if (!cancelled) toast.error("加载记录失败");
@@ -72,16 +103,36 @@ export function DecisionTimeline() {
     return () => {
       cancelled = true;
     };
-  }, [filter]);
+  }, []);
 
-  const grouped = groupByDate(decisions);
+  const filteredDecisions = useMemo(() => {
+    return decisions.filter((item) => {
+      if (filter === "executed") return item.status === "executed";
+      if (filter === "rejected") return item.status === "rejected";
+      if (filter === "plan") {
+        return ["tool:create_plan", "tool:add_plan_task", "tool:update_plan_task", "tool:toggle_plan_task", "PLAN_ADJUST", "TASK_CREATE"].includes(item.type);
+      }
+      if (filter === "todo") {
+        return ["tool:add_todo", "tool:update_todo", "tool:toggle_todo"].includes(item.type);
+      }
+      if (filter === "doc_schedule") {
+        return ["tool:read_document", "tool:add_course", "tool:prepare_focus", "REMINDER", "ANALYSIS"].includes(item.type);
+      }
+      return true;
+    });
+  }, [decisions, filter]);
+
+  const totalCount = stats?.total ?? decisions.length;
+  const executedCount = stats?.executed ?? decisions.filter((d) => d.status === "executed").length;
+  const rejectedCount = stats?.rejected ?? decisions.filter((d) => d.status === "rejected").length;
+  const grouped = groupByDate(filteredDecisions);
 
   // ---- Loading ----
   if (loading && decisions.length === 0) {
     return (
       <div className="flex flex-col gap-3">
         <div className="flex gap-2">
-          {filterTypes.map((f) => (
+          {filterOptions.map((f) => (
             <Skeleton key={f.key} className="h-7 w-16 rounded-full" />
           ))}
         </div>
@@ -96,20 +147,22 @@ export function DecisionTimeline() {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* 头部 */}
-      <div className="flex items-center justify-between">
+      {/* 头部 + 汇总统计 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
           <ClockCounterClockwise className="size-4 text-primary" weight="fill" />
-          活动记录
+          操作审计记录
         </h2>
-        {decisions.length > 0 && (
-          <span className="text-[11px] text-muted-foreground">共 {decisions.length} 条</span>
-        )}
+        <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
+          <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-muted-foreground">总计 {totalCount}</span>
+          <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-emerald-400">已执行 {executedCount}</span>
+          <span className="rounded-full bg-rose-500/12 px-2 py-0.5 text-rose-400">已拦截 {rejectedCount}</span>
+        </div>
       </div>
 
       {/* 类型筛选 */}
       <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-        {filterTypes.map((f) => (
+        {filterOptions.map((f) => (
           <button
             key={f.key}
             type="button"
@@ -126,14 +179,14 @@ export function DecisionTimeline() {
       </div>
 
       {/* 时间线 */}
-      {decisions.length === 0 ? (
+      {filteredDecisions.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-14 text-center">
           <div className="flex size-10 items-center justify-center rounded-full bg-white/[0.04]">
             <ClockCounterClockwise className="size-4 text-muted-foreground/60" />
           </div>
-          <h3 className="mt-3 text-[13px] font-medium text-foreground">暂无活动记录</h3>
+          <h3 className="mt-3 text-[13px] font-medium text-foreground">暂无操作审计记录</h3>
           <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-            AI 教练运行后，每次决策会自动记录在这里
+            智能体每次建计划、记待办、读文档或安全拦截都会自动记录在这里
           </p>
         </div>
       ) : (
@@ -152,7 +205,8 @@ export function DecisionTimeline() {
               {/* 记录 */}
               <div className="flex flex-col gap-2 pl-4">
                 {items.map((decision) => {
-                  const tConfig = typeConfig[decision.type] ?? typeConfig.ANALYSIS;
+                  const isRejected = decision.status === "rejected";
+                  const tConfig = isRejected ? rejectedMeta : (typeConfig[decision.type] ?? typeConfig.ANALYSIS);
                   const TypeIcon = tConfig.icon;
 
                   const isExpanded = expanded.has(decision.id);
@@ -180,6 +234,13 @@ export function DecisionTimeline() {
                           <div className="flex items-center gap-1.5">
                             <span className={`text-[11px] font-semibold ${tConfig.color}`}>
                               {tConfig.label}
+                            </span>
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                                isRejected ? "bg-rose-500/15 text-rose-400" : "bg-emerald-500/12 text-emerald-400"
+                              }`}
+                            >
+                              {isRejected ? "已拦截" : "已执行"}
                             </span>
                             <span className="text-[11px] text-muted-foreground/60 tabular-nums">
                               {new Date(decision.createdAt).toLocaleString("zh-CN", {
