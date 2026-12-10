@@ -135,8 +135,31 @@ function storedConversationId() {
   }
 }
 
+const WEEKDAY_CN = ["日", "一", "二", "三", "四", "五", "六"];
+
+function toBeijingWallClock(input: Date | string | number = new Date()) {
+  const ts = input instanceof Date ? input.getTime() : typeof input === "number" ? input : Date.parse(String(input));
+  if (!Number.isFinite(ts)) return null;
+  return new Date(ts + 8 * 3600000);
+}
+
+function beijingDateKey(input: Date | string | number = new Date()): string {
+  const bj = toBeijingWallClock(input);
+  if (!bj) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth() + 1)}-${pad(bj.getUTCDate())}`;
+}
+
+function formatBeijingNow(now: Date = new Date()): string {
+  const bj = toBeijingWallClock(now);
+  if (!bj) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${bj.getUTCFullYear()}-${pad(bj.getUTCMonth() + 1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())} 周${WEEKDAY_CN[bj.getUTCDay()]}`;
+}
+
 function promptFromContext(context: CompanionContext | null) {
-  if (!context) return "";
+  const liveClock = `当前时间（北京时间）：${formatBeijingNow()}。`;
+  if (!context) return liveClock;
   const courses = context.today.courses.length
     ? context.today.courses.map((course) => `${course.courseName}(${course.startTime}-${course.endTime})`).join("、")
     : "今天没有课程";
@@ -146,7 +169,7 @@ function promptFromContext(context: CompanionContext | null) {
   const plans = context.plans.length
     ? context.plans.map((plan) => `${plan.name}（${plan.progress}%）`).join("、")
     : "暂无计划";
-  return `今天是 ${context.date}，周${context.weekday}。${courses}。待办：${pending}。今日已完成 ${context.today.completedCount} 项，专注 ${context.today.focusMinutes} 分钟；昨天完成 ${context.yesterday.completedCount} 项，专注 ${context.yesterday.focusMinutes} 分钟。计划：${plans}。`;
+  return `${liveClock}今天是 ${context.date}，周${context.weekday}。${courses}。待办：${pending}。今日已完成 ${context.today.completedCount} 项，专注 ${context.today.focusMinutes} 分钟；昨天完成 ${context.yesterday.completedCount} 项，专注 ${context.yesterday.focusMinutes} 分钟。计划：${plans}。`;
 }
 
 function createChatMessage(role: "user" | "assistant", content: string): ChatMessage {
@@ -241,8 +264,18 @@ export function LearningCompanion({ user }: { user: CompanionUser }) {
         })
         .then((data) => {
           if (cancelled) return;
+          const rawList = (data.messages || []) as { id: string; role: "user" | "assistant"; content: string; createdAt: string }[];
+          const lastMsg = rawList[rawList.length - 1];
+          const convDay = beijingDateKey(lastMsg?.createdAt ?? data.conversation?.updatedAt ?? "");
+          const todayDay = beijingDateKey(new Date());
+          if (convDay && todayDay && convDay !== todayDay) {
+            try { window.localStorage.removeItem(CONVERSATION_KEY); } catch {}
+            setConversationId(null);
+            setMessages([]);
+            return;
+          }
           setConversationId(savedConversation);
-          setMessages((data.messages || []).map((message: { id: string; role: "user" | "assistant"; content: string; createdAt: string }) => ({
+          setMessages(rawList.map((message) => ({
             id: message.id,
             role: message.role,
             content: message.content,
@@ -417,9 +450,22 @@ export function LearningCompanion({ user }: { user: CompanionUser }) {
     if (!content || loading) return;
     setInput("");
     if (!open) openCompanion();
+    const todayDay = beijingDateKey(new Date());
+    const lastMessage = messages[messages.length - 1];
+    const lastMsgDay = lastMessage ? beijingDateKey(lastMessage.createdAt) : "";
+    const isCrossDay = Boolean(lastMsgDay && todayDay && lastMsgDay !== todayDay);
+    const baseMessages = isCrossDay ? [] : messages;
+    const activeConversationId = isCrossDay ? null : conversationId;
+    if (isCrossDay) {
+      setConversationId(null);
+      try { window.localStorage.removeItem(CONVERSATION_KEY); } catch {}
+    }
+    if (context && todayDay && context.date !== todayDay) {
+      void loadContext();
+    }
     const userMessage = createChatMessage("user", content);
     const assistantMessage = createChatMessage("assistant", "");
-    const history = [...messages, userMessage];
+    const history = [...baseMessages, userMessage];
     setMessages([...history, assistantMessage]);
     setLoading(true);
     const controller = new AbortController();
@@ -431,7 +477,7 @@ export function LearningCompanion({ user }: { user: CompanionUser }) {
         signal: controller.signal,
         body: JSON.stringify({
           messages: history.slice(-8).map(({ role, content: textContent }) => ({ role, content: textContent })),
-          conversationId: conversationId ?? undefined,
+          conversationId: activeConversationId ?? undefined,
           studioContext: { kind: "companion", document: promptFromContext(context) },
         }),
       });
